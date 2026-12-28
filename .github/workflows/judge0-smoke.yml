@@ -1,0 +1,25 @@
+name: Check hosted C++ execution
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Submit one public sample through the hosted adapter
+        run: npm run judge:smoke -w backend
+        env:
+          DATABASE_URL: postgresql://localhost/unused
+          JUDGE_PROVIDER: judge0
+          JUDGE0_BASE_URL: ${{ vars.JUDGE0_BASE_URL || 'https://ce.judge0.com' }}
+          JUDGE0_CPP_LANGUAGE_ID: ${{ vars.JUDGE0_CPP_LANGUAGE_ID }}
+          JUDGE0_AUTH_MODE: ${{ vars.JUDGE0_AUTH_MODE || 'standard' }}
+          JUDGE0_RAPIDAPI_HOST: ${{ vars.JUDGE0_RAPIDAPI_HOST }}
+          JUDGE0_API_KEY: ${{ secrets.JUDGE0_API_KEY }}
