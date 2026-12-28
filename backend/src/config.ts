@@ -26,10 +26,12 @@ export const env = z
   })
   .parse(process.env)
 export const mock = env.JUDGE_PROVIDER === "mock"
+// Keep the archive and accounts available while the operator provisions RapidAPI.
+export const judgeConfigured = mock || env.JUDGE0_AUTH_MODE !== "rapidapi" || !!env.JUDGE0_API_KEY
 if (
   !mock &&
   (!env.JUDGE0_BASE_URL.startsWith("https://") ||
-    (env.JUDGE0_AUTH_MODE === "rapidapi" && (!env.JUDGE0_API_KEY || !env.JUDGE0_RAPIDAPI_HOST)))
+    (env.JUDGE0_AUTH_MODE === "rapidapi" && !env.JUDGE0_RAPIDAPI_HOST))
 )
   throw Error("Check HTTPS and Judge0 configuration")
 if (process.env.NODE_ENV === "production" && (mock || !env.FRONTEND_ORIGIN.startsWith("https://")))

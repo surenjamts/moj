@@ -7,15 +7,6 @@ import { ProviderFailure } from "./services/judge0/provider"
 async function checkHostedCompiler() {
   if (mock) throw Error("Select the hosted provider first")
   const service = new Hosted()
-  if (!env.JUDGE0_CPP_LANGUAGE_ID) {
-    const catalog = await service.catalog()
-    const compilers = catalog.flatMap((c) => {
-      const major = c.name.match(/^C\+\+ \(GCC (\d+)\./)?.[1]
-      return major && Number(major) >= 9 ? [{ id: c.id, major: Number(major) }] : []
-    })
-    compilers.sort((a, b) => b.major - a.major)
-    if (compilers[0]) env.JUDGE0_CPP_LANGUAGE_ID = String(compilers[0].id)
-  }
   const language = (await service.languages()).find((l) => l.name === "C++17")
   if (!language) throw Error("C++17 unavailable")
   console.log("Checking", language.compiler, "catalog ID", language.id)

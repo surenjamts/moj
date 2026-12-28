@@ -38,6 +38,7 @@ export class Hosted implements Provider {
   private async call(path: string, payload?: unknown) {
     const headers: Record<string, string> = { "Content-Type": "application/json" }
     if (env.JUDGE0_AUTH_MODE === "rapidapi") {
+      if (!env.JUDGE0_API_KEY) throw new ProviderFailure(503)
       headers["X-RapidAPI-Key"] = env.JUDGE0_API_KEY
       headers["X-RapidAPI-Host"] = env.JUDGE0_RAPIDAPI_HOST
     } else if (env.JUDGE0_API_KEY) headers["X-Auth-Token"] = env.JUDGE0_API_KEY
@@ -74,6 +75,13 @@ export class Hosted implements Provider {
   }
   private async discover() {
     const langs = await this.catalog()
+    // Generic Judge0 entries advertise the compiler version instead of the dialect.
+    const gcc = langs
+      .flatMap((c) => {
+        const major = Number(c.name.match(/^C\+\+ \(GCC (\d+)\./)?.[1])
+        return major >= 9 ? [{ language: c, major }] : []
+      })
+      .sort((a, b) => b.major - a.major)
     const list: Compiler[] = []
     for (const [name, configured] of [
       ["C++17", env.JUDGE0_CPP_LANGUAGE_ID],
@@ -81,7 +89,8 @@ export class Hosted implements Provider {
     ] as const) {
       const l = configured
         ? langs.find((x) => x.id === Number(configured))
-        : langs.find((x) => x.name.startsWith(name))
+        : (langs.find((x) => x.name.startsWith(name)) ??
+          (name === "C++17" ? gcc[0]?.language : undefined))
       if (!l && configured) throw new ProviderFailure(422)
       if (l)
         list.push({

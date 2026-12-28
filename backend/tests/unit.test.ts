@@ -168,6 +168,34 @@ test("RapidAPI batch, base64, compiler discovery, ordered results and rejected I
     Object.assign(env, old)
   }
 })
+test("generic GCC discovery uses the advertised ID and never sends a missing RapidAPI credential", async () => {
+  const old = { ...env }
+  try {
+    let calls = 0
+    const request = async () => {
+      calls++
+      return Response.json([
+        { id: 33, name: "C++ (GCC 8.1.0)" },
+        { id: 112, name: "C++ (GCC 13.2.0)" },
+        { id: 3, name: "C++ (GCC 11.1.0)" },
+      ])
+    }
+    Object.assign(env, {
+      JUDGE0_CPP_LANGUAGE_ID: "",
+      JUDGE0_CPP20_LANGUAGE_ID: "",
+      JUDGE0_AUTH_MODE: "rapidapi",
+      JUDGE0_API_KEY: "",
+    })
+    await assert.rejects(new Hosted(request).languages())
+    assert.equal(calls, 0)
+    env.JUDGE0_API_KEY = "fixture"
+    assert.deepEqual(await new Hosted(request).languages(), [
+      { name: "C++17", compiler: "C++ (GCC 13.2.0)", id: 112, flag: "-std=c++17" },
+    ])
+  } finally {
+    Object.assign(env, old)
+  }
+})
 test("each original demo has a validated sample and an independent boundary example", () => {
   const checks = [
     ["-1000000000 0", -1000000000],
