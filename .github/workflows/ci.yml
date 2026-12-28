@@ -36,7 +36,7 @@ jobs:
       - run: npm test
       - run: npm run test:browser -w backend
   pages:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.MOJ_API_URL != ''
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     concurrency: pages
@@ -58,6 +58,9 @@ jobs:
         env:
           VITE_BASE_PATH: ${{ vars.MOJ_BASE_PATH || format('/{0}/', github.event.repository.name) }}
           VITE_API_URL: ${{ vars.MOJ_API_URL }}
+          VITE_ARCHIVE_ONLY: ${{ vars.MOJ_API_URL == '' }}
+      - if: vars.MOJ_API_URL == ''
+        run: npm run archive:export -w backend
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist

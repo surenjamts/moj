@@ -17,7 +17,7 @@ import {
   CalendarDays,
 } from "lucide-react"
 import { Contest, Problem } from "@moj/shared"
-import { useApp, useData, Status, date, statement, Choice, Demo, rounds } from "./core"
+import { archiveOnly, useApp, useData, Status, date, statement, Choice, Demo, rounds } from "./core"
 const tags: Record<string, string> = {
   Математик: "Math",
   Массив: "Arrays",
@@ -78,7 +78,7 @@ export function ProblemTable({
             <th>{sortBy("name", t("Бодлогын нэр", "Problem"))}</th>
             <th className="optional">{t("Сэдэв", "Topic")}</th>
             <th>{sortBy("difficulty", t("Түвшин", "Rating"))}</th>
-            {!home && (
+            {!home && !archiveOnly && (
               <>
                 <th>{sortBy("solved", t("Бодсон", "Solved"))}</th>
                 <th>{t("Төлөв", "Status")}</th>
@@ -121,7 +121,7 @@ export function ProblemTable({
                   <td>
                     <Difficulty n={p.difficulty} />
                   </td>
-                  {!home && (
+                  {!home && !archiveOnly && (
                     <>
                       <td>{p.solved}</td>
                       <td>
@@ -157,11 +157,13 @@ export function Home() {
   const { t, en } = useApp()
   const p = useData<Problem[]>("/problems"),
     c = useData<Contest[]>("/contests"),
-    r = useData<unknown[]>("/rankings")
+    r = useData<unknown[]>(archiveOnly ? "" : "/rankings")
   const stats = [
     [BookOpen, t("Бодлого", "Problems"), p.data?.length],
     [Trophy, t("Олимпиад", "Contests"), c.data?.length],
-    [UsersRound, t("Хэрэглэгч", "Users"), r.data?.length],
+    archiveOnly
+      ? ([CodeXml, t("Бодолт", "Solutions"), p.data?.filter((x) => x.editorial).length] as const)
+      : ([UsersRound, t("Хэрэглэгч", "Users"), r.data?.length] as const),
   ] as const
   return (
     <>
@@ -181,7 +183,7 @@ export function Home() {
           <div className="actions">
             <Link className="primary btn" to="/problems">
               <CodeXml />
-              {t("Бодлого бодох", "Solve problems")}
+              {archiveOnly ? t("Бодлого үзэх", "Browse problems") : t("Бодлого бодох", "Solve problems")}
             </Link>
             <Link className="btn" to="/contests">
               <Trophy />
@@ -310,12 +312,14 @@ export function Problems() {
           value={difficulty}
           onChange={level}
         />
-        <Choice
-          label={t("Бүх төлөв", "All states")}
-          items={[ready, archive]}
-          value={mode}
-          onChange={set}
-        />
+        {!archiveOnly && (
+          <Choice
+            label={t("Бүх төлөв", "All states")}
+            items={[ready, archive]}
+            value={mode}
+            onChange={set}
+          />
+        )}
       </div>
       <section className="panel">
         {rows.data ? (

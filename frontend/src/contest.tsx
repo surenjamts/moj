@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { Trophy, Clock3 } from "lucide-react"
 import { Contest, Standing } from "@moj/shared"
-import { api, Demo, date, Status, useApp, useData, rounds } from "./core"
+import { api, archiveOnly, Demo, date, Status, useApp, useData, rounds } from "./core"
 import { contestName, ProblemTable } from "./archive"
 import { History } from "./accounts"
 import { MD } from "./markdown"
@@ -105,6 +105,7 @@ export function ContestPage() {
                 : t("Дууссан", "Finished")}
           </b>
         ) : (
+          !archiveOnly &&
           ((!virtual && now < until) || (virtual && ready)) &&
           (user ? (
             <button
@@ -154,17 +155,21 @@ export function ContestPage() {
       <div className="panel">
         <ProblemTable rows={c.problems} query={query} />
       </div>
-      <div className="split">
-        <h2>{t("Онооны самбар", "Scoreboard")}</h2>
-        {virtual && (
-          <label>
-            <input type="checkbox" checked={view} onChange={(e) => set(e.target.checked)} />{" "}
-            {t("Виртуал", "Virtual")}
-          </label>
-        )}
-      </div>
-      <Board c={c} virtual={view} />
-      <History key={String(view)} query={"contestId=" + id + "&virtual=" + view} />
+      {!archiveOnly && (
+        <>
+          <div className="split">
+            <h2>{t("Онооны самбар", "Scoreboard")}</h2>
+            {virtual && (
+              <label>
+                <input type="checkbox" checked={view} onChange={(e) => set(e.target.checked)} />{" "}
+                {t("Виртуал", "Virtual")}
+              </label>
+            )}
+          </div>
+          <Board c={c} virtual={view} />
+          <History key={String(view)} query={"contestId=" + id + "&virtual=" + view} />
+        </>
+      )}
     </div>
   )
 }

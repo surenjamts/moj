@@ -1,5 +1,9 @@
 # Mongolian Olympiad Judge · MOJ
 
+[Open MOJ](https://surenjamts.github.io/moj/) · [Deployment guide](docs/operations.md)
+
+The Pages build displays a read-only archive until the repository variable `MOJ_API_URL` points to a live backend. The full build enables accounts, timed contests and judging.
+
 MOJ is an MIT-licensed bilingual archive and C++ programming judge. Mongolian is the default. The repository contains **six original demonstrations** and two practice contests. It makes no claims about historical Mongolian events or official results.
 
 ## Windows quick start

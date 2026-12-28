@@ -60,9 +60,18 @@ Use a persistent Node.js 24 web service with outbound HTTPS and private access t
 
 Set `NODE_ENV=production`, live Judge0 settings, the database URL and frontend origin. Put a TLS-terminating reverse proxy in front of the service and configure the exact trusted hop count. Allow multipart requests large enough for the configured private uploads. Avoid logging request bodies, bearer tokens and provider query strings. Create the administrator with the [one-time CLI](../README.md#create-an-administrator). Validate role access, queue drainage, database backups and execution budgets in staging.
 
+## Render starter deployment
+
+The [Render blueprint](../render.yaml) is configured for the original GitHub Pages origin and Judge0 CE on RapidAPI. Forks should change the origin. The service runs migrations and the idempotent demo seed on startup. To serve only curated content remove the seed step. Keep all credentials in the host's secret store.
+
+1. Use [Render Blueprints](https://dashboard.render.com/blueprint/new?repo=https://github.com/surenjamts/moj) to connect the repository. Review the selected account, service regions and plans. The starter settings use free services. The [free database expires after 30 days and free web services sleep](https://render.com/docs/free). Move to persistent hosting before running a real contest.
+2. Enter the Judge0 CE RapidAPI key and the C++ language ID returned by the authorized provider's `/languages` endpoint. Verify compiler option support. Start with a low execution budget. Keep live keys out of the frontend. The [Render blueprint reference](https://render.com/docs/blueprint-spec) describes secret prompts.
+3. Verify the Render service's `/health` and `/api/settings` endpoints, then test a public sample. The optional `npm run judge:smoke -w backend` command requests one live C++17 execution using the configured provider. The manual GitHub Actions workflow uses a separate Actions secret and repository variables for its own test only. Never use a live secret with an untrusted API URL.
+4. Set `MOJ_API_URL` to the verified service URL ending in `/api` and rerun the Pages workflow on main. Verify the live site in a fresh browser session.
+
 ## GitHub Pages
 
-In the GitHub repository choose **Settings → Pages → GitHub Actions**. Configure repository variables in **Settings → Secrets and variables → Actions → Variables**. The [workflow](../.github/workflows/ci.yml) verifies changes with isolated PostgreSQL and Chrome. Deployment runs only from main with `MOJ_API_URL` configured. It uploads only `frontend/dist`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+In the GitHub repository choose **Settings → Pages → GitHub Actions**. Configure repository variables in **Settings → Secrets and variables → Actions → Variables**. The [workflow](../.github/workflows/ci.yml) verifies changes with isolated PostgreSQL and Chrome. Deployment runs only from main and uploads only `frontend/dist`. With no `MOJ_API_URL`, it exports the public demo catalog in read-only mode without connecting to a database. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 - `MOJ_API_URL` is the public API prefix, e.g. `https://judge.example.org/api` without a trailing slash.
 - `MOJ_BASE_PATH` defaults to the repository path, e.g. `/moj/`. Set `/` for a custom domain or user site.

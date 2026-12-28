@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client"
 import { HashRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import type { User } from "@moj/shared"
 import { Sun, Moon, Globe2, ChevronDown, LogIn, Menu, LogOut, UserRound } from "lucide-react"
-import { api, Context, nav, Settings, Status, useData } from "./core"
+import { api, archiveOnly, Context, nav, Settings, Status, useData } from "./core"
 import { Home, Problems, Contests } from "./archive"
 import { Login, Profile, Rankings, SubmissionPage, History } from "./accounts"
 import "@fontsource-variable/inter"
@@ -16,8 +16,8 @@ function App() {
     [en, setEn] = useState(localStorage.lang === "en")
   const [menu, show] = useState(false),
     [langs, open] = useState(false)
-  const me = useData<User | null>("/me"),
-    settings = useData<Settings>("/settings")
+  const me = useData<User | null>(archiveOnly ? "" : "/me"),
+    settings = useData<Settings>(archiveOnly ? "" : "/settings")
   const user = me.data || null
   const location = useLocation(),
     go = useNavigate()
@@ -42,11 +42,13 @@ function App() {
             MOJ
           </Link>
           <nav className={menu ? "expanded" : ""}>
-            {nav.slice(0, user && user.role !== "STUDENT" ? 6 : 5).map(([path, m, e]) => (
-              <NavLink key={path} to={path}>
-                {t(m, e)}
-              </NavLink>
-            ))}
+            {nav
+              .slice(0, archiveOnly ? 3 : user && user.role !== "STUDENT" ? 6 : 5)
+              .map(([path, m, e]) => (
+                <NavLink key={path} to={path}>
+                  {t(m, e)}
+                </NavLink>
+              ))}
           </nav>
           <div className="tools">
             <div className="relative">
@@ -76,7 +78,11 @@ function App() {
               {dark ? <Sun /> : <Moon />}
             </button>
             <i />
-            {user ? (
+            {archiveOnly ? (
+              <a className="btn" href="https://github.com/surenjamts/moj">
+                GitHub
+              </a>
+            ) : user ? (
               <>
                 <Link className="btn" to={"/profiles/" + user.handle}>
                   <UserRound />
@@ -112,6 +118,14 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {archiveOnly && (
+          <p className="muted mb-4">
+            {t(
+              "Зөвхөн архив · Нэвтрэх болон код шалгах үйлчилгээ хараахан холбогдоогүй байна.",
+              "Archive only · Sign-in and C++ judging are not connected yet.",
+            )}
+          </p>
+        )}
         <Suspense fallback={<Status />}>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -119,15 +133,19 @@ function App() {
             <Route path="/problems/:id" element={<ProblemPage />} />
             <Route path="/contests" element={<Contests />} />
             <Route path="/contests/:id" element={<ContestPage />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/rankings" element={<Rankings />} />
-            <Route path="/profiles/:handle" element={<Profile />} />
-            <Route path="/submissions" element={<History />} />
-            <Route path="/submissions/:id" element={<SubmissionPage />} />
-            <Route
-              path="/admin"
-              element={me.data === undefined ? <Status error={me.error} /> : <Admin />}
-            />
+            {!archiveOnly && (
+              <>
+                <Route path="/login" element={<Login />} />
+                <Route path="/rankings" element={<Rankings />} />
+                <Route path="/profiles/:handle" element={<Profile />} />
+                <Route path="/submissions" element={<History />} />
+                <Route path="/submissions/:id" element={<SubmissionPage />} />
+                <Route
+                  path="/admin"
+                  element={me.data === undefined ? <Status error={me.error} /> : <Admin />}
+                />
+              </>
+            )}
             <Route path="*" element={<Link to="/">404 · {t("Нүүр", "Home")}</Link>} />
           </Routes>
         </Suspense>

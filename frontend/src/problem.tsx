@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useEffect } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Problem } from "@moj/shared"
 import { Play, Send, CodeXml } from "lucide-react"
-import { api, Demo, Field, statement, Status, useApp, useData } from "./core"
+import { api, archiveOnly, Demo, Field, statement, Status, useApp, useData } from "./core"
 import { MD } from "./markdown"
 const Editor = lazy(() => import("./editor"))
 function Submit({ p }: { p: Problem }) {
@@ -152,7 +152,7 @@ export default function ProblemPage() {
   const s = statement(p, en)
   const tabs = [
     t("Бодлого", "Statement"),
-    t("Дэд бодлогууд", "Subtasks"),
+    ...(!archiveOnly ? [t("Дэд бодлогууд", "Subtasks")] : []),
     ...(p.editorial ? [t("Тайлбар", "Editorial")] : []),
   ]
   return (
@@ -179,7 +179,11 @@ export default function ProblemPage() {
           <div className="pad stack">
             <div className="actions">
               <b>{p.timeMs} ms</b> · {p.memoryMb} MB · {p.maxScore} {t("оноо", "points")}{" "}
-              {!p.ready && <b>{t("Архив · Тест байхгүй", "Archive · No tests")}</b>}
+              {!p.ready && (
+                <b>
+                  {archiveOnly ? t("Архив", "Archive") : t("Архив · Тест байхгүй", "Archive · No tests")}
+                </b>
+              )}
             </div>
             {tab === 0 ? (
               <>
@@ -222,7 +226,7 @@ export default function ProblemPage() {
                   ))}
                 </div>
               </>
-            ) : tab === 1 ? (
+            ) : tab === 1 && !archiveOnly ? (
               <>
                 {p.binary && <b>{t("Бүх тестийг давах шаардлагатай", "Binary scoring")}</b>}
                 {!p.groups.length && <Status empty />}

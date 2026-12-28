@@ -12,6 +12,7 @@
     "test:browser": "tsx tests/browser.ts",
     "generate": "prisma generate",
     "judge:languages": "tsx src/languages.ts",
+    "archive:export": "tsx src/exportArchive.ts",
     "judge:smoke": "tsx src/smoke.ts"
   },
   "dependencies": {

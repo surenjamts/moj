@@ -1,0 +1,48 @@
+# Starter deployment. Free PostgreSQL expires after 30 days.
+services:
+  - type: web
+    name: moj-judge
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build -w backend
+    startCommand: npm run db:migrate && npm run db:seed && npm run start -w backend
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: moj-db
+          property: connectionString
+      - key: FRONTEND_ORIGIN
+        value: https://surenjamts.github.io
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: JUDGE_PROVIDER
+        value: judge0
+      - key: JUDGE0_BASE_URL
+        value: https://judge0-ce.p.rapidapi.com
+      - key: JUDGE0_AUTH_MODE
+        value: rapidapi
+      - key: JUDGE0_RAPIDAPI_HOST
+        value: judge0-ce.p.rapidapi.com
+      - key: JUDGE0_API_KEY
+        sync: false
+      - key: JUDGE0_CPP_LANGUAGE_ID
+        sync: false
+      - key: DAILY_EXECUTIONS
+        value: "20"
+      - key: DAILY_SUBMISSIONS
+        value: "5"
+      - key: JUDGE0_MAX_CONCURRENT_EXECUTIONS
+        value: "1"
+databases:
+  - name: moj-db
+    region: singapore
+    plan: free
+    postgresMajorVersion: "17"
+    ipAllowList: []

@@ -1,5 +1,21 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react"
-import type { User, Language, Problem } from "@moj/shared"
+import type { User, Language, Problem, Contest } from "@moj/shared"
+export const archiveOnly = import.meta.env.VITE_ARCHIVE_ONLY === "true" && !import.meta.env.VITE_API_URL
+let catalog: Promise<{ problems: Problem[]; contests: Contest[] }> | undefined
+async function readPublicArchive(path: string) {
+  catalog ??= fetch(import.meta.env.BASE_URL + "archive.json").then(async (r) => {
+    if (!r.ok) throw Error("Archive unavailable")
+    return r.json()
+  })
+  const { problems, contests } = await catalog
+  if (path === "/problems") return problems
+  if (path === "/contests") return contests
+  const result = [...problems, ...contests].find(
+    (x) => path === ("statements" in x ? "/problems/" : "/contests/") + x.id,
+  )
+  if (!result) throw Error("404")
+  return result
+}
 export type Settings = { languages: Language[]; mock: boolean; maxBytes: number }
 export const Context = createContext({
   en: false,
@@ -13,6 +29,10 @@ export function useApp() {
   return { ...data, t: (mn: string, en: string) => (data.en ? en : mn) }
 }
 export async function api<T = unknown>(path: string, method = "GET", data?: unknown): Promise<T> {
+  if (archiveOnly) {
+    if (method !== "GET") throw Error("Archive only")
+    return (await readPublicArchive(path)) as T
+  }
   const token = sessionStorage.getItem("session")
   const isForm = data instanceof FormData
   const resp = await fetch((import.meta.env.VITE_API_URL || "/api") + path, {
@@ -43,7 +63,7 @@ export function useData<T>(path: string, interval = 0) {
       } catch (e) {
         if (!disposed) set({ error: (e as Error).message, path })
       }
-      if (!disposed && interval) timer = window.setTimeout(load, interval)
+      if (!disposed && interval && !archiveOnly) timer = window.setTimeout(load, interval)
     }
     load()
     return () => {
