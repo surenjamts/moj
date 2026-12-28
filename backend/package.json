@@ -1,0 +1,39 @@
+{
+  "name": "backend",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc",
+    "migrate": "prisma migrate deploy",
+    "seed": "tsx src/seed.ts",
+    "admin": "tsx src/admin.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "tsx tests/browser.ts",
+    "generate": "prisma generate",
+    "judge:languages": "tsx src/languages.ts"
+  },
+  "dependencies": {
+    "@moj/shared": "*",
+    "@prisma/client": "6.19.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "multer": "^2.1.1",
+    "yauzl": "^3.2.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
+    "@types/multer": "^2.0.0",
+    "@types/supertest": "^6.0.3",
+    "@types/yauzl": "^2.10.3",
+    "fflate": "^0.8.4",
+    "prisma": "6.19.3",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.6"
+  }
+}

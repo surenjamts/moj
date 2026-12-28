@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" fill="none">
+<defs>
+<path id="pine" d="M-1 0v-9h-7l5-8h-4l5-9h-3l5-14 5 14H2l5 9H3l5 8H1v9"/>
+<path id="bird" d="M0 0Q6-2 10 4Q13-2 20-3Q14 0 10 7Q6 2 0 0" fill="#324786"/>
+<g id="ger">
+<ellipse cy="0" rx="67" ry="5" fill="#364dac"/>
+<path d="M-49-31Q-28-43-10-47H11Q31-42 49-31V-3Q3 5-49-3Z" fill="#fdfbf6"/>
+<path d="M-49-30Q-5-26 49-30V-2Q26 1 10 1V-27Q-9-27-49-30" fill="#b4ccf4"/>
+<path d="M10-46L14-29 49-30Q30-42 10-46" fill="#d0e2ff"/>
+<path d="M-49-30Q0-24 49-30 M-49-23Q0-17 49-23 M-49-12Q0-6 49-12 M-49-4Q0 3 49-4" stroke="#374a87" stroke-width="1.6"/>
+<path d="M-31-28v26m16-25V0m38-28v28m15-29v27M-31-29l23-17m-7 18 11-18m27 18L7-46m31 17L10-46" stroke="#687bad" stroke-width="1"/>
+<path d="M-12-45v-4h22v4Z" fill="#40487a"/><path d="M-8-49v-6h8v6Z" fill="#e66735"/>
+<path d="M-7-55v-10h5v10Z" fill="#3f508f"/>
+<path d="M-6 1v-27h21V1Z" fill="#ef713a" stroke="#783f38" stroke-width="2"/>
+<path stroke="#ffc562" stroke-width="1.5" d="M-2-22H11V-3H-2ZM4-22v19m-6-10h13"/>
+<path d="M-7-66C-12-71 6-74-11-80S-37-84-20-90" stroke="white" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g id="horse" fill="#1a327c"><path d="M-21-19Q-26-19-27-10L-31-6Q-31-20-25-22Q-22-24-19-22Q-15-25-7-23L2-22Q9-22 12-30L17-36L17-41L20-37L23-40L22-35L29-28L27-25L20-27L16-19L13-12L14 0H11L9-12L5-1H2L5-14Q-3-10-11-14L-15-10L-12-1H-15L-19-10L-17-14L-23-9L-25 0H-28L-26-12Z"/><path d="M10-28L16-36 13-34 8-34 11-32 6-30 9-30 3-26Z"/></g>
+</defs>
+<path d="M475 213Q535 131 600 90Q728 9 867 0H1200V250H450Z" fill="#e1ecff"/>
+<circle cx="947" cy="94" r="52" fill="#ffae65"/>
+<path fill="#fff" opacity=".95" d="M538 95h193q-3-7-34-7-8-9-22-6-12-28-40-7-20-5-31 10-35 0-66 10M1049 42h151V23q-22-6-32 7-19-6-31 4-25-1-88 8M745 46h114q-10-5-37-5-3-9-21-6-10-9-22 2-15 0-34 9M893 87h129q-6-5-34-5-21-7-36-1-43 2-59 6"/>
+<use href="#bird" transform="translate(696 63) scale(.7)"/><use href="#bird" transform="translate(724 49) scale(.5)"/><use href="#bird" transform="translate(740 67) scale(.45)"/>
+<path fill="#c6dcfb" d="M408 233 539 173 582 158 629 134 648 138 694 110 716 122 749 104 781 109 842 123 907 102 934 111 984 99 1055 73 1084 81 1130 48 1200 76V234Z"/>
+<path fill="#96b9f2" d="M504 215 606 164 635 161 715 125 735 132 757 123 797 104 831 82 849 87 878 67 918 102 967 125 995 113 1079 76 1112 85 1168 54 1200 74V225Z"/>
+<path fill="#698fdf" d="M561 212 694 161 752 127 779 132 799 118 827 96 839 97 878 67 919 103 941 111 978 139 1021 117 1061 96 1116 106 1168 54 1200 76V231Z"/>
+<path fill="#fff" d="m783 131 48-49 18 5 29-20 40 35 23 9 25 20-48-18 4 8-20-16-2 8-23-26-9 15-5-6-14 16-4-9-25 17 10-19-17 7Z M1061 96l18-20 33 9 56-31 32 20v17l-30-18-18 22 5-16-47 23 10-10-36-7Z"/>
+<path fill="#5078cf" d="m878 88 18 35-19-13-17 16-20 6 2-9-50 30 10-16-82 36 129 2 80-21 83 2-67-26 7 8-35-14 12 13-28-13Z"/>
+<path fill="#5477cd" d="M533 233Q623 193 718 166T845 160Q901 161 960 145Q1020 130 1070 123T1200 99V250H533Z"/>
+<path fill="#83a8ed" d="M326 250Q413 211 511 212T685 186Q765 166 892 166T1087 147T1200 143V250Z"/>
+<g fill="#4467b7"><use href="#pine" transform="translate(725 180) scale(.5)"/><use href="#pine" transform="translate(715 181) scale(.65)"/><use href="#pine" transform="translate(700 184) scale(.4)"/><use href="#pine" transform="translate(1090 163) scale(.8)"/><use href="#pine" transform="translate(1102 162) scale(.55)"/><use href="#pine" transform="translate(1120 161) scale(.7)"/></g>
+<path d="M438 250Q601 190 760 187Q853 176 943 175Q1033 178 1200 142V250Z" fill="#5e85de"/>
+<path fill="#bfdcff" d="M752 178Q805 177 856 184C962 199 730 198 823 204S1018 212 1050 250H844C872 231 863 221 795 216S721 195 816 193S802 180 752 178"/>
+<path d="M1200 156Q1117 164 1036 184T894 199Q1031 213 1080 250H1200Z" fill="#3f62be"/>
+<use href="#ger" transform="translate(1065 190) scale(.62)"/><use href="#ger" transform="translate(979 205)"/>
+<path d="M413 250Q560 208 667 208Q819 213 867 250Z" fill="#3d61c0"/>
+<path fill="#2a4398" d="M492 250Q605 219 735 230T839 250M884 250Q996 219 1034 222T1200 183V250"/>
+<use href="#horse" transform="translate(694 223) scale(.92)"/><use href="#horse" transform="translate(750 230) scale(.63)"/>
+<g fill="#203880"><use href="#pine" transform="translate(1143 220) scale(1.7)"/><use href="#pine" transform="translate(1179 221) scale(2.8)"/><use href="#pine" transform="translate(1114 228) scale(.98)"/><use href="#pine" transform="translate(597 245) scale(.96)"/><use href="#pine" transform="translate(612 245) scale(1.5)"/><use href="#pine" transform="translate(634 245) scale(.72)"/></g>
+<path fill="#1d357f" d="M547 250Q661 219 775 250M1022 250Q1134 206 1200 205V250Z"/>
+<path stroke="#97bcff" stroke-width="2" d="M661 201h53m-43 5h28m121 0h35m230-13h18m-65 12h27m-32 8h19m-390 12h-16m-33-10h14m128 7h14"/>
+</svg>

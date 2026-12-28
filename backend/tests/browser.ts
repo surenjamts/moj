@@ -1,0 +1,146 @@
+import "dotenv/config"
+import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { chromium } from "playwright-core"
+import express from "express"
+import { resolve } from "node:path"
+import { once } from "node:events"
+import assert from "node:assert/strict"
+
+async function main() {
+  const url = new URL(process.env.DATABASE_URL!)
+  const schema = "moj_browser_" + randomUUID().replaceAll("-", "")
+  url.searchParams.set("schema", schema)
+  Object.assign(process.env, {
+    DATABASE_URL: url.toString(),
+    JUDGE_PROVIDER: "mock",
+    NODE_ENV: "test",
+    COOLDOWN_SECONDS: "0",
+    DAILY_EXECUTIONS: "40",
+    DAILY_SUBMISSIONS: "10",
+  })
+  const { db } = await import("../src/db")
+  const { app } = await import("../src/app")
+  const { runWorker } = await import("../src/workers/judge")
+  const { hash } = await import("../src/middleware/auth")
+  const stop = new AbortController()
+
+  const server = express()
+    .use(express.static(resolve("../frontend/dist")))
+    .use(app)
+    .listen(0, "127.0.0.1")
+  await once(server, "listening")
+  const address = server.address()
+  assert.ok(address && typeof address !== "string")
+  const base = "http://127.0.0.1:" + address.port
+  let worker: Promise<void> | undefined
+  let browser
+  try {
+    execFileSync(process.execPath, [require.resolve("prisma/build/index.js"), "migrate", "deploy"])
+    execFileSync(process.execPath, ["--import", "tsx", "src/seed.ts"])
+    const password = randomUUID()
+    await db.user.create({ data: { handle: "operator", role: "ADMIN", password: await hash(password) } })
+    worker = runWorker(stop.signal)
+    browser = await chromium.launch({
+      channel: process.env.CHROME_PATH ? undefined : "chrome",
+      executablePath: process.env.CHROME_PATH || undefined,
+    })
+    const page = await browser.newPage()
+    const errors: string[] = []
+    page.on("pageerror", (e) => errors.push(e.message))
+    page.setDefaultTimeout(15000)
+    await page.goto(base)
+    await page.getByLabel("Language").click()
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click()
+    const link = (name: string) => page.getByRole("link", { name, exact: true }).first().click()
+    await click("English")
+    await link("Log in")
+    await click("Register an account")
+    const signIn = async (handle: string, button: string) => {
+      await page.locator("input[name=handle]").fill(handle)
+      await page.locator("input[name=password]").fill(password)
+      await click(button)
+      await page.getByRole("link", { name: handle, exact: true }).first().waitFor()
+    }
+    await signIn("pupil", "Create account")
+    await link("Contests")
+    await link("MOJ Practice I")
+    await click("Start virtual")
+    await page.getByText("min left", { exact: false }).waitFor()
+    await link("MOJ001")
+    await page.locator(".katex").first().waitFor()
+    await page.locator(".monaco-editor").first().waitFor()
+    await click("practice-1 · Submit")
+    await page.getByText("Nothing was submitted.", { exact: false }).waitFor()
+    assert.equal(await db.submission.count(), 0)
+    assert.equal(await db.judgeJob.count(), 0)
+    assert.equal(await db.judgeUsage.count(), 0)
+    page.once("dialog", (dialog) => dialog.accept())
+    await click("Load reference solution")
+    await click("practice-1 · Submit")
+    await page.getByText("100 / 100").waitFor()
+    const submission = page.url()
+    await link("Contest")
+    if (!(await page.getByRole("checkbox").isChecked())) await page.getByRole("checkbox").check()
+    await page.locator("td.good").first().waitFor()
+    await link("Submissions")
+    await page.getByText("AC", { exact: true }).first().waitFor()
+    await click("Log out")
+    await link("Log in")
+    await signIn("operator", "Log in")
+    await link("Administration")
+    for (const [field, value] of Object.entries({
+      ID: "browser_fixture",
+      Attribution: "MOJ browser test",
+      Title: "Жишээ",
+      Statement: "Print $42$. <script>throw Error('unsafe')</script>",
+      Input: "An integer.",
+      Output: "42",
+      Constraints: "$1 \\le n \\le 3$",
+    }))
+      await page.getByLabel(field, { exact: true }).fill(value)
+    await click("Preview")
+    await page.locator(".katex").first().waitFor()
+    await click("Subtask")
+    await click("Save problem")
+    await page.getByText("Saved", { exact: true }).waitFor()
+    await page.locator("input[type=file]").setInputFiles([
+      { name: "01.in", mimeType: "text/plain", buffer: Buffer.from("1") },
+      { name: "01.out", mimeType: "text/plain", buffer: Buffer.from("42") },
+    ])
+    await page.getByText("Tests saved", { exact: true }).waitFor()
+    await page.getByLabel("Publish", { exact: true }).check()
+    await click("Save problem")
+    await page.getByText("Saved", { exact: true }).waitFor()
+    assert.equal(await db.problem.count({ where: { id: "browser_fixture", published: true } }), 1)
+    page.once("dialog", (dialog) => dialog.accept())
+    await click("Delete")
+    await page.getByLabel("ID", { exact: true }).isEnabled()
+    await page.waitForFunction(
+      () => document.querySelector<HTMLInputElement>(".formgrid input")?.value === "",
+    )
+    assert.equal(await db.problem.count({ where: { id: "browser_fixture" } }), 0)
+    await click("Queue")
+    await page.getByText("daily executions", { exact: false }).waitFor()
+    await page.goto(submission)
+    await click("Rejudge")
+    await page.getByText("100 / 100").waitFor()
+    for (let n = 0; n < 30 && (await db.judgeUsage.count()) < 10; n++) await page.waitForTimeout(200)
+    assert.equal(await db.judgeUsage.count(), 10)
+    assert.deepEqual(errors, [])
+    console.log(
+      "Browser passed: account, virtual contest, Monaco, KaTeX, submission, history, scoreboard, role controls and rejudge.",
+    )
+  } finally {
+    stop.abort()
+    server.close()
+    await browser?.close()
+    await worker
+    await db.$executeRawUnsafe('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE')
+    await db.$disconnect()
+  }
+}
+main().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

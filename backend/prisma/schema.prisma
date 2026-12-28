@@ -1,0 +1,291 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  MODERATOR
+  ADMIN
+}
+
+enum Verdict {
+  PENDING
+  COMPILING
+  RUNNING
+  AC
+  WA
+  TLE
+  MLE
+  RE
+  CE
+  OLE
+  IE
+  PARTIAL
+  EXECUTED
+}
+
+enum Rule {
+  ALL
+  PER_TEST
+}
+
+enum Checker {
+  EXACT
+  TOKENS
+  FLOAT
+}
+
+enum Format {
+  IOI
+  ICPC
+}
+
+enum Stage {
+  WAITING
+  ACTIVE
+  DONE
+}
+
+model User {
+  id          String               @id @default(cuid())
+  handle      String               @unique
+  password    String
+  role        Role                 @default(STUDENT)
+  createdAt   DateTime             @default(now())
+  sessions    Session[]
+  submissions Submission[]
+  contests    ContestParticipant[]
+}
+
+model Session {
+  hash    String   @id
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires DateTime
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model Problem {
+  id          String             @id
+  published   Boolean            @default(false)
+  demo        Boolean            @default(false)
+  difficulty  Int
+  timeMs      Int
+  memoryMb    Int
+  maxScore    Int
+  binary      Boolean            @default(false)
+  checker     Checker
+  tolerance   Float
+  samples     Json
+  createdAt   DateTime           @default(now())
+  statements  ProblemStatement[]
+  source      ProblemSource?
+  editorial   Editorial?
+  tags        Tag[]
+  groups      Subtask[]
+  contests    ContestProblem[]
+  submissions Submission[]
+
+  @@index([published, createdAt])
+}
+
+model ProblemStatement {
+  problemId   String
+  problem     Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  lang        String
+  title       String
+  body        String
+  input       String
+  output      String
+  constraints String
+
+  @@id([problemId, lang])
+}
+
+model ProblemSource {
+  problemId       String  @id
+  problem         Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  attribution     String
+  url             String
+  originalContest String
+}
+
+model Editorial {
+  problemId String  @id
+  problem   Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  body      String
+}
+
+model Tag {
+  name     String    @id
+  problems Problem[]
+}
+
+model Subtask {
+  id        String              @id @default(cuid())
+  problemId String
+  problem   Problem             @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  name      String
+  points    Int
+  rule      Rule
+  position  Int
+  requires  SubtaskDependency[] @relation("child")
+  unlocks   SubtaskDependency[] @relation("parent")
+  tests     TestCase[]
+
+  @@unique([problemId, name])
+  @@unique([problemId, position])
+}
+
+model SubtaskDependency {
+  childId  String
+  parentId String
+  child    Subtask @relation("child", fields: [childId], references: [id], onDelete: Cascade)
+  parent   Subtask @relation("parent", fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@id([childId, parentId])
+}
+
+model TestCase {
+  id      String  @id @default(cuid())
+  groupId String
+  group   Subtask @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name    String
+  input   String
+  output  String
+
+  @@unique([groupId, name])
+}
+
+model Submission {
+  id          Int               @id @default(autoincrement())
+  requestId   String
+  userId      String
+  user        User              @relation(fields: [userId], references: [id])
+  problemId   String
+  problem     Problem           @relation(fields: [problemId], references: [id])
+  contestId   String?
+  contest     Contest?          @relation(fields: [contestId], references: [id])
+  virtual     Boolean           @default(false)
+  mock        Boolean
+  language    String
+  compiler    String
+  source      String
+  customInput String?
+  createdAt   DateTime          @default(now())
+  verdict     Verdict           @default(PENDING)
+  result      SubmissionResult?
+  job         JudgeJob?
+  usage       JudgeUsage[]
+
+  @@unique([userId, requestId])
+  @@index([userId, createdAt])
+  @@index([contestId, virtual, createdAt])
+  @@index([problemId, verdict])
+}
+
+model SubmissionResult {
+  submissionId    Int              @id
+  submission      Submission       @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  score           Float
+  maxScore        Int
+  groups          Json
+  timeMs          Float?
+  memoryKb        Int?
+  compilerMessage String?
+  customOutput    String?
+  tests           TestCaseResult[]
+}
+
+model TestCaseResult {
+  id       Int              @id @default(autoincrement())
+  resultId Int
+  result   SubmissionResult @relation(fields: [resultId], references: [submissionId], onDelete: Cascade)
+  position Int
+  verdict  Verdict
+  timeMs   Float?
+  memoryKb Int?
+
+  @@unique([resultId, position])
+}
+
+model JudgeJob {
+  submissionId Int        @id
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  state        Stage      @default(WAITING)
+  leaseUntil   DateTime?
+  owner        String?
+  checkpoint   Json       @default("{}")
+  queuedAt     DateTime   @default(now())
+  reason       String?
+
+  @@index([state, queuedAt])
+}
+
+model JudgeUsage {
+  id           Int        @id @default(autoincrement())
+  submissionId Int
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt    DateTime   @default(now())
+  executions   Int
+  mock         Boolean
+
+  @@index([mock, createdAt])
+}
+
+model Contest {
+  id           String               @id
+  name         String
+  year         String
+  round        String
+  province     String
+  district     String
+  grade        String
+  start        DateTime
+  end          DateTime
+  duration     Int?
+  freeze       DateTime?
+  format       Format
+  attribution  String
+  url          String
+  documents    Json
+  results      String
+  demo         Boolean              @default(false)
+  problems     ContestProblem[]
+  participants ContestParticipant[]
+  submissions  Submission[]
+
+  @@index([year, round])
+  @@index([start, end])
+}
+
+model ContestProblem {
+  contestId String
+  contest   Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problemId String
+  problem   Problem @relation(fields: [problemId], references: [id])
+  position  Int
+
+  @@id([contestId, problemId])
+  @@unique([contestId, position])
+  @@index([problemId])
+}
+
+model ContestParticipant {
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  contestId    String
+  contest      Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  virtual      Boolean
+  registeredAt DateTime @default(now())
+
+  @@id([contestId, userId, virtual])
+  @@index([userId])
+}
