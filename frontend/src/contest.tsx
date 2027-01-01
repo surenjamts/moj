@@ -143,7 +143,6 @@ export function ContestPage() {
           {date(c.start)} — {date(c.end)} {c.duration && " · " + c.duration + t(" минут", " min")}
         </div>
         <div className="actions">
-          {c.url ? <a href={c.url}>{c.attribution}</a> : c.attribution}
           {c.documents.map((x) => (
             <a key={x.url} href={x.url} download>
               {x.name} ↓

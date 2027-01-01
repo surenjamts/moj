@@ -221,14 +221,6 @@ export default function ProblemPage() {
                     <MD text={x.explanation} />
                   </div>
                 ))}
-                <div className="muted">
-                  {p.source.originalContest} ·{" "}
-                  {p.source.url ? (
-                    <a href={p.source.url}>{p.source.attribution}</a>
-                  ) : (
-                    p.source.attribution
-                  )}
-                </div>
                 <div>
                   {p.tags.map((x) => (
                     <span className="tag" key={x}>

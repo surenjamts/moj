@@ -21,7 +21,6 @@ export type Problem = {
   id: string
   published: boolean
   demo: boolean
-  difficulty: number
   timeMs: number
   memoryMb: number
   maxScore: number
@@ -30,7 +29,6 @@ export type Problem = {
   tolerance: number
   samples: Sample[]
   statements: Statement[]
-  source: { attribution: string; url: string; originalContest: string }
   tags: string[]
   editorial: string
   groups: Group[]
@@ -51,8 +49,6 @@ export type Contest = {
   duration: number | null
   freeze: string | null
   format: "IOI" | "ICPC"
-  attribution: string
-  url: string
   documents: { name: string; url: string }[]
   results: string
   demo: boolean

@@ -6,6 +6,7 @@ import express from "express"
 import { resolve } from "node:path"
 import { once } from "node:events"
 import assert from "node:assert/strict"
+import { zipSync, strToU8 } from "fflate"
 
 async function main() {
   const url = new URL(process.env.DATABASE_URL!)
@@ -89,6 +90,30 @@ async function main() {
     await link("Log in")
     await signIn("operator", "Log in")
     await link("Administration")
+    await page.getByLabel("CMS ZIP").waitFor({ state: "attached" })
+    for (const field of ["Rating", "Attribution", "Original contest", "URL"])
+      assert.equal(await page.getByLabel(field, { exact: true }).count(), 0)
+    const testZip = Buffer.from(
+      zipSync({
+        "s2_01.in": strToU8("2"),
+        "s2_01.out": strToU8("4"),
+        "s1_01.in": strToU8("1"),
+        "s1_01.out": strToU8("2"),
+      }),
+    )
+    await page.getByLabel("CMS ZIP").setInputFiles(
+      ["zip_alpha", "zip_beta"].map((id) => ({
+        name: id + ".zip",
+        mimeType: "application/zip",
+        buffer: testZip,
+      })),
+    )
+    await page.getByText("Subtasks and tests saved", { exact: true }).waitFor()
+    await page.getByText("S1 · 1 test · 50 pts", { exact: true }).waitFor()
+    await click("zip_beta")
+    assert.equal(await page.getByLabel("ID", { exact: true }).inputValue(), "zip_beta")
+    assert.equal(await db.problem.count({ where: { id: { startsWith: "zip_" }, published: false } }), 2)
+    await click("New")
     const template = await page.getByRole("link", { name: "Download template" }).getAttribute("href")
     const markdown = await page.request.get(new URL(template!, page.url()).href)
     assert.equal(markdown.status(), 200)
@@ -102,7 +127,6 @@ async function main() {
     assert.match(await page.getByLabel("Constraints", { exact: true }).inputValue(), /10\^9/)
     for (const [field, value] of Object.entries({
       ID: "browser_fixture",
-      Attribution: "MOJ browser test",
       Title: "Жишээ",
       Statement: "Print $42$. <script>throw Error('unsafe')</script>",
       Input: "An integer.",
@@ -115,7 +139,7 @@ async function main() {
     await click("Subtask")
     await click("Save problem")
     await page.getByText("Saved", { exact: true }).waitFor()
-    await page.locator('input[accept*=".zip"]').setInputFiles([
+    await page.locator('input[accept=".zip,.in,.out"]').setInputFiles([
       { name: "01.in", mimeType: "text/plain", buffer: Buffer.from("1") },
       { name: "01.out", mimeType: "text/plain", buffer: Buffer.from("42") },
     ])

@@ -6,6 +6,7 @@ import { checkers } from "../src/services/checkers"
 import { score, standings } from "../src/services/scoring"
 import { mapResult, Hosted } from "../src/services/judge0/hosted"
 import { importZip } from "../src/validation/import"
+import { splitTests } from "../src/services/cms"
 import { simulate } from "../src/services/judge0/mock"
 import { examples } from "../src/examples"
 import { env } from "../src/config"
@@ -78,6 +79,30 @@ test("ZIP verifies pairs, nested paths, sizes, CRC, encoding and bad archives", 
   await assert.rejects(importZip(corrupt))
   for (const bad of [new Uint8Array(env.MAX_TEST_BYTES + 1), new Uint8Array([255]), new Uint8Array([0])])
     await assert.rejects(importZip(Buffer.from(zipSync({ "a.in": bad, "a.out": b }))))
+})
+test("CMS grouping uses numeric prefixes with single-group fallback and rejects partial mappings", () => {
+  const tests = (...names: string[]) => names.map((name) => ({ name, input: "", output: "" }))
+  assert.deepEqual(
+    splitTests(tests("s10_a", "S01_01", "s2_b", "s1_02")).map((g) => [g.name, g.tests.length]),
+    [
+      ["S1", 2],
+      ["S2", 1],
+      ["S10", 1],
+    ],
+  )
+  assert.equal(splitTests(tests("01", "02"))[0].tests.length, 2)
+  assert.throws(() => splitTests(tests("s1_01", "02")))
+  assert.throws(() => splitTests(tests("s0_01")))
+  assert.throws(() =>
+    splitTests(tests("s1_01"), {
+      code: "a",
+      title: "a",
+      cases: 1,
+      seconds: 1,
+      sha256: "",
+      groups: [{ num: 1, points: 100, tests: ["s1_02"] }],
+    }),
+  )
 })
 test("Judge0 maps reported statuses and never estimates memory exhaustion", () => {
   for (const [id, v] of [

@@ -5,7 +5,6 @@ import { visibleScores } from "./eligibility"
 import { mock } from "../config"
 export const problemInclude = {
   statements: { orderBy: { lang: "desc" } },
-  source: true,
   editorial: true,
   tags: true,
   groups: {
@@ -22,7 +21,7 @@ export const accessible = (p: Full, now = new Date()) =>
   p.published && !p.contests.some((c) => c.contest.start > now)
 export const available = (p: Full) => p.groups.length > 0 && p.groups.every((g) => g._count.tests > 0)
 export function present(p: Full, editing = false, summary = false) {
-  const { contests, groups, tags, editorial, statements, samples, ...rest } = p
+  const { contests, groups, tags, editorial, statements, samples, difficulty, ...rest } = p
   return {
     ...rest,
     tags: tags.map((t) => t.name),
@@ -63,11 +62,12 @@ export async function saveProblem(tx: Tx, data: ProblemInput, create = false) {
   const tagsData = [...new Set(tags)].map((name) => ({ where: { name }, create: { name } }))
   const nested = {
     statements: { create: statements },
-    source: { create: source },
+    source: source ? { create: source } : undefined,
     tags: { connectOrCreate: tagsData },
     editorial: { create: { body: editorial } },
   }
-  if (create) await tx.problem.create({ data: { id, ...values, ...nested } })
+  if (create)
+    await tx.problem.create({ data: { id, ...values, difficulty: values.difficulty ?? 0, ...nested } })
   else {
     await tx.problem.update({
       where: { id },
@@ -75,7 +75,7 @@ export async function saveProblem(tx: Tx, data: ProblemInput, create = false) {
         ...values,
         statements: { deleteMany: {}, create: statements },
         tags: { set: [], connectOrCreate: tagsData },
-        source: { upsert: { create: source, update: source } },
+        source: source ? { upsert: { create: source, update: source } } : undefined,
         editorial: { upsert: { create: { body: editorial }, update: { body: editorial } } },
       },
     })

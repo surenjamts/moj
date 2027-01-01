@@ -26,6 +26,7 @@ export const env = z
     COOLDOWN_SECONDS: integer(5, 0),
     MAX_SOURCE_BYTES: integer(65536, 1, 500000),
     MAX_TEST_BYTES: integer(1048576, 1, 8388608),
+    CMS_MAPPING_FILE: z.string().optional(),
     TRUST_PROXY_HOPS: integer(0, 0, 10),
   })
   .parse(process.env)

@@ -1,7 +1,7 @@
 import "dotenv/config"
 import { execFileSync } from "node:child_process"
 import test from "node:test"
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import assert from "node:assert/strict"
 import request from "supertest"
 import { zipSync, strToU8 } from "fflate"
@@ -15,6 +15,7 @@ test("isolated PostgreSQL workflow through hosted HTTP adapter", async (t) => {
     DATABASE_URL: url.toString(),
     NODE_ENV: "test",
     JUDGE_PROVIDER: "judge0",
+    CMS_MAPPING_FILE: "",
     JUDGE0_AUTH_MODE: "standard",
     JUDGE0_BASE_URL: "https://judge.invalid",
     JUDGE0_API_KEY: "fixture-token",
@@ -128,6 +129,71 @@ test("isolated PostgreSQL workflow through hosted HTTP adapter", async (t) => {
     .expect(200)
   assert.equal(edited.body.ready, true)
   const student = await account("student")
+  await t.test(
+    "one CMS upload creates private drafts with exact scores, then safely replaces tests",
+    async () => {
+      const zip = Buffer.from(
+        zipSync(
+          Object.fromEntries(
+            ["s10_02", "s2_01", "s2_02"].flatMap((name) => [
+              ["tests/" + name + ".in", strToU8("PRIVATE INPUT")],
+              ["tests/" + name + ".out", strToU8("PRIVATE OUTPUT")],
+            ]),
+          ),
+        ),
+      )
+      const mapping = [
+        {
+          code: "new_zip",
+          title: "Жишээ",
+          seconds: 2,
+          cases: 3,
+          sha256: createHash("sha256").update(zip).digest("hex"),
+          groups: [
+            { num: 10, points: 85, tests: ["s10_02"] },
+            { num: 2, points: 15, tests: ["s2_01", "s2_02"] },
+          ],
+        },
+      ]
+      const upload = (token = admin) => post("/admin/problems/import", token)
+      await upload(student).attach("files", zip, "new_zip.zip").expect(403)
+      const result = await upload()
+        .attach("files", zip, "new_zip.zip")
+        .attach("files", Buffer.from(JSON.stringify(mapping)), "mapping.json")
+        .expect(200)
+      assert.doesNotMatch(result.text, /PRIVATE|s2_02|sha256/)
+      const draft = result.body[0].problem
+      assert.equal(draft.published, false)
+      assert.equal(draft.timeMs, 2000)
+      assert.equal(draft.ready, true)
+      assert.deepEqual(
+        draft.groups.map((g: any) => [g.name, g.points, g.count, g.rule]),
+        [
+          ["S2", 15, 2, "ALL"],
+          ["S10", 85, 1, "ALL"],
+        ],
+      )
+      await api.get("/api/problems/new_zip").expect(404)
+      await api
+        .put("/api/admin/problems/new_zip")
+        .set("Authorization", admin)
+        .send({ ...draft, published: true })
+        .expect(400)
+      await upload().attach("files", zip, "rollback.zip").attach("files", zip, "new_zip.zip").expect(409)
+      assert.equal(await db.problem.count({ where: { id: "rollback" } }), 0)
+      const broken = Buffer.from(zipSync({ "s2_01.in": strToU8("1") }))
+      await upload().field("target", "new_zip").attach("files", broken, "bad.zip").expect(400)
+      assert.equal(await db.testCase.count({ where: { group: { problemId: "new_zip" } } }), 3)
+      const keep = await upload()
+        .field("target", "new_zip")
+        .attach("files", zip, "update.zip")
+        .expect(200)
+      assert.equal(keep.body[0].problem.groups[0].points, 15)
+      await upload().field("target", "new_zip").attach("files", archive("42"), "update.zip").expect(200)
+      assert.equal(await db.testCase.count({ where: { group: { problemId: "new_zip" } } }), 1)
+      await api.delete("/api/admin/problems/new_zip").set("Authorization", admin).expect(200)
+    },
+  )
   const input = { problemId: "task", source, language: "C++17", requestId: randomUUID() }
   await t.test("role authorization and hidden test privacy", async () => {
     await api.post("/api/submissions").send(input).expect(401)

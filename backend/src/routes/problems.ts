@@ -12,6 +12,7 @@ import {
   saveProblem,
 } from "../controllers/problems"
 import { importZip, parseTests, decode } from "../validation/import"
+import { importProblems } from "../services/cms"
 export const problems = Router()
 problems.get("/problems", async (req, res) => res.json(await listProblems(req.user?.id)))
 problems.get("/problems/:id", async (req, res) => {
@@ -23,6 +24,15 @@ problems.get("/problems/:id", async (req, res) => {
   res.json(present(p))
 })
 problems.get("/admin/problems", staff, async (req, res) => res.json(await listProblems(undefined, true)))
+const archives = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 9, fileSize: 8388608, fields: 2, fieldSize: 3 * 1024 * 1024 },
+})
+problems.post("/admin/problems/import", staff, archives.array("files", 9), async (req, res) => {
+  const files = req.files as Express.Multer.File[] | undefined
+  check(files?.length, "Select a problem ZIP")
+  res.json(await importProblems(files, { target: req.body.target, draft: req.body.draft }))
+})
 problems.post("/admin/problems", staff, async (req, res) =>
   res
     .status(201)

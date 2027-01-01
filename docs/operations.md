@@ -32,6 +32,7 @@ Set variables in the cloud service's secret manager or in `backend/.env` locally
 | `DAILY_EXECUTIONS`, `DAILY_SUBMISSIONS` | Global dispatch budget and per-user submission cap, defaults 500 and 40. Custom runs count. Choose values below the plan limits. |
 | `COOLDOWN_SECONDS` | Default 5. The API additionally limits requests by IP, with a stricter authentication limit. |
 | `MAX_SOURCE_BYTES`, `MAX_TEST_BYTES` | Defaults 65,536 and 1,048,576 bytes. The latter also caps custom input. |
+| `CMS_MAPPING_FILE` | Optional server-side path to a private CMS scoring map. See [CMS ZIP imports](archive.md#import-cms-zips). |
 | `ADMIN_HANDLE`, `ADMIN_PASSWORD` | Temporary values only for `npm run admin`. Unset immediately after use. |
 
 ## Local Docker judge

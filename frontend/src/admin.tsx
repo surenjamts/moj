@@ -1,6 +1,6 @@
 import { useState, ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { Settings, Trash2, Plus } from "lucide-react"
+import { Settings, Trash2, Plus, FileArchive, Upload } from "lucide-react"
 import type { Problem, Statement, Group, Contest, User } from "@moj/shared"
 import { api, date, Field, rounds, Status, useApp, useData } from "./core"
 import { MD } from "./markdown"
@@ -112,31 +112,92 @@ const fresh: Problem = {
   groups: [],
   timeMs: 1000,
   memoryMb: 256,
-  difficulty: 1000,
   tolerance: 1e-6,
   maxScore: 100,
-  source: { attribution: "", url: "", originalContest: "" },
   ready: false,
   solved: 0,
 }
+type Imported = { problem: Problem; scoring: "mapping" | "existing" | "even" }
 function ProblemAdmin() {
   const { t, user } = useApp(),
     all = useData<Problem[]>("/admin/problems")
   const [p, set] = useState(fresh),
+    [batch, setBatch] = useState<Imported[]>([]),
+    [importing, setImporting] = useState(false),
     [editing, edit] = useState(false),
     [msg, info] = useState(""),
     [err, fail] = useState(""),
     [preview, show] = useState(false),
     [busy, wait] = useState(false)
+  const batchGroups = batch.flatMap(({ problem }) => problem.groups)
+  const totalTests = batchGroups.reduce((n, g) => n + g.count, 0)
+  const selectedImport = batch.find(({ problem }) => problem.id === p.id)
+  const testCount = (n: number) => n + " " + t("тест", n === 1 ? "test" : "tests")
   const change: Change = (key, value) => {
     set({ ...p, [key]: value })
     info("")
   }
   function select(value?: Problem) {
+    setBatch([])
     set(value ?? fresh)
     edit(!!value)
     info("")
     fail("")
+  }
+  async function importZips(files: File[]) {
+    if (!files.length || busy) return
+    const zips = files.filter((f) => /\.zip$/i.test(f.name))
+    const draft = !editing && p !== fresh
+    if ((editing || draft) && zips.length !== 1) {
+      fail(
+        t(
+          "Нэг бодлогод нэг ZIP сонгоно уу. Олон бодлого оруулах бол Шинэ товчийг дарна уу.",
+          "Choose one ZIP for this problem. To import several drafts, start with New.",
+        ),
+      )
+      return
+    }
+    if (
+      (editing || p.groups.length) &&
+      !confirm(
+        t(
+          `${p.id} бодлогын бүх дэд бодлого, нууц тестийг одоо солих уу?`,
+          `Replace all subtasks and hidden tests for ${p.id || "this draft"} now?`,
+        ),
+      )
+    )
+      return
+    const body = new FormData()
+    for (const file of files) body.append("files", file)
+    if (editing) body.append("target", p.id)
+    else if (draft) {
+      const changes = Object.fromEntries(
+        Object.entries(p).filter(([k, v]) => v !== fresh[k as keyof Problem]),
+      )
+      body.append(
+        "draft",
+        JSON.stringify({ ...changes, tags: p.tags.map((s) => s.trim()).filter(Boolean) }),
+      )
+    }
+    wait(true)
+    setImporting(true)
+    fail("")
+    info("")
+    setBatch([])
+    try {
+      const imported = await api<Imported[]>("/admin/problems/import", "POST", body)
+      const first = imported[0].problem
+      if (editing) set({ ...p, groups: first.groups, ready: first.ready })
+      else select(first)
+      setBatch(imported)
+      all.reload()
+      info(t("Дэд бодлого, тестүүдийг хадгаллаа", "Subtasks and tests saved"))
+    } catch (e) {
+      fail((e as Error).message)
+    } finally {
+      wait(false)
+      setImporting(false)
+    }
   }
   function group(i: number, values: Partial<Group>) {
     const old = p.groups[i].name
@@ -214,9 +275,10 @@ function ProblemAdmin() {
     }
   }
   return (
-    <div className="stack">
+    <fieldset className="stack" disabled={busy}>
       <div className="actions">
         <select
+          aria-label={t("Бодлого сонгох", "Select problem")}
           value={editing ? p.id : ""}
           onChange={(e) => select(all.data?.find((x) => x.id === e.target.value))}
         >
@@ -224,6 +286,7 @@ function ProblemAdmin() {
           {all.data?.map((x) => (
             <option key={x.id} value={x.id}>
               {x.id} · {x.statements[0].title}
+              {!x.published && " · " + t("Ноорог", "Draft")}
             </option>
           ))}
         </select>
@@ -240,25 +303,125 @@ function ProblemAdmin() {
         <button onClick={() => show(!preview)}>{t("Урьдчилан харах", "Preview")}</button>
       </div>
       {all.error && <Status error={all.error} />}
-      {!editing && (
-        <div className="notice">
-          {t(
-            "Өгүүлбэрээ оруулж, дэд бодлого нэмээд хадгална уу. Дэд бодлого бүрд нууц тестээ оруулсны дараа Нийтлэх гэдгийг сонгоод дахин хадгална уу.",
-            "Enter the statement, add a subtask and save the draft. Upload hidden tests in each subtask, then check Publish and save again.",
-          )}
+      <section className="panel pad stack cms-import">
+        <div className="split">
+          <div>
+            <h2>
+              <FileArchive />
+              {t("ZIP файлаас дэд бодлого үүсгэх", "Create subtasks from ZIP")}
+            </h2>
+            <p className="muted">
+              {editing
+                ? t(
+                    "Нэг ZIP файл энэ бодлогын бүх дэд бодлого, тестийг солино.",
+                    "One ZIP replaces every subtask and test for this problem.",
+                  )
+                : t(
+                    "Нэг дор 8 хүртэл ZIP сонгоно уу. ZIP бүрээр нэг ноорог үүснэ.",
+                    "Select up to 8 problem ZIPs at once. Each ZIP creates a private draft.",
+                  )}
+            </p>
+          </div>
+          <label className="btn primary archive-picker">
+            <Upload />
+            {importing
+              ? t("Оруулж байна…", "Importing…")
+              : editing
+                ? t("ZIP файлаар солих", "Replace from ZIP")
+                : t("ZIP сонгох", "Import ZIPs")}
+            <input
+              className="sr-only"
+              type="file"
+              aria-label="CMS ZIP"
+              accept=".zip,.json"
+              multiple
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? [])
+                e.target.value = ""
+                void importZips(files)
+              }}
+            />
+          </label>
         </div>
-      )}
+        <small className="muted">
+          {t(
+            "s1_01.in + s1_01.out → S1 · s2_01.in + s2_01.out → S2. Оноог mapping.json файлаас автоматаар авна.",
+            "s1_01.in + s1_01.out → S1 · s2_01.in + s2_01.out → S2. MOJ uses matching points from mapping.json when available.",
+          )}
+        </small>
+        {batch.length > 0 && (
+          <div className="stack" role="status">
+            <strong className="good">
+              {t("Амжилттай орууллаа", "Imported")} · {batch.length}{" "}
+              {t("бодлого", batch.length === 1 ? "problem" : "problems")} · {batchGroups.length}{" "}
+              {t("дэд бодлого", batchGroups.length === 1 ? "subtask" : "subtasks")} ·{" "}
+              {testCount(totalTests)}
+            </strong>
+            {batch.length > 1 && (
+              <div className="actions">
+                {batch.map(({ problem: x }) => (
+                  <button
+                    key={x.id}
+                    disabled={p.id === x.id}
+                    onClick={() => {
+                      if (
+                        p !== selectedImport?.problem &&
+                        p !== all.data?.find((r) => r.id === p.id) &&
+                        !confirm(t("Хадгалаагүй өөрчлөлтийг орхих уу?", "Discard unsaved changes?"))
+                      )
+                        return
+                      const match = all.data?.find((r) => r.id === x.id)
+                      set(match ?? x)
+                      fail("")
+                      info("")
+                    }}
+                  >
+                    {x.id}
+                  </button>
+                ))}
+              </div>
+            )}
+            {selectedImport?.scoring === "mapping" && (
+              <small>{t("Оноог mapping.json файлаас авлаа.", "Points loaded from mapping.json.")}</small>
+            )}
+            {selectedImport?.scoring === "even" && p.groups.length > 1 && (
+              <span>
+                {t(
+                  "Оноог тэнцүү хуваалаа. Нийтлэхээс өмнө шалгана уу.",
+                  "Points were split evenly for unmapped groups. Review before publishing.",
+                )}
+              </span>
+            )}
+          </div>
+        )}
+        {!!p.groups.length && (
+          <div className="actions">
+            {p.groups.map((g, i) => (
+              <span key={g.id ?? i} className="tag">
+                {g.name} · {testCount(g.count)} · {g.points} {t("оноо", g.points === 1 ? "pt" : "pts")}
+              </span>
+            ))}
+          </div>
+        )}
+        {editing && !p.published && (
+          <small>
+            {t(
+              "Ноорог · Өгүүлбэрээ гүйцээж, оноог шалгаад Нийтлэх гэдгийг сонгон хадгална уу.",
+              "Draft · Complete the statement, review points, then check Publish and save.",
+            )}
+          </small>
+        )}
+      </section>
       <Block title={t("Тохиргоо", "Configuration")}>
         <div className="formgrid">
           <Input label="ID" disabled={editing} value={p.id} set={(v) => change("id", v)} />
-          {(["timeMs", "memoryMb", "difficulty", "maxScore", "tolerance"] as const).map((key, i) => (
+          {(["timeMs", "memoryMb", "maxScore", "tolerance"] as const).map((key, i) => (
             <Input
               key={key}
               label={
                 [
                   t("Хугацаа (ms)", "Time (ms)"),
                   t("Санах ой (MB)", "Memory (MB)"),
-                  t("Түвшин", "Rating"),
                   t("Оноо", "Points"),
                   t("Нарийвчлал", "Tolerance"),
                 ][i]
@@ -280,14 +443,6 @@ function ProblemAdmin() {
             value={p.tags.join(",")}
             set={(v) => change("tags", v.split(","))}
           />
-          {(["attribution", "url", "originalContest"] as const).map((k, i) => (
-            <Input
-              key={k}
-              label={[t("Эх сурвалж", "Attribution"), "URL", t("Эх олимпиад", "Original contest")][i]}
-              value={p.source[k]}
-              set={(v) => change("source", { ...p.source, [k]: v })}
-            />
-          ))}
         </div>
         <Toggle
           label={t("Зөвхөн бүтэн оноо", "Binary scoring")}
@@ -530,7 +685,7 @@ function ProblemAdmin() {
           <span className="good">{msg}</span>
         </div>
       </div>
-    </div>
+    </fieldset>
   )
 }
 const empty = {
@@ -546,8 +701,6 @@ const empty = {
   duration: 120,
   freeze: null,
   format: "IOI",
-  attribution: "",
-  url: "",
   documents: [],
   results: "",
   demo: false,
@@ -586,27 +739,23 @@ function ContestAdmin() {
       </select>
       <Block title={t("Олимпиад", "Contest")}>
         <div className="formgrid">
-          {(["id", "name", "year", "province", "district", "grade", "attribution", "url"] as const).map(
-            (k, i) => (
-              <Input
-                key={k}
-                label={
-                  [
-                    "ID",
-                    t("Нэр", "Name"),
-                    t("Хичээлийн жил", "Year") + " (2025-2026)",
-                    t("Хот / Аймаг", "Province"),
-                    t("Дүүрэг", "District"),
-                    t("Анги", "Grade"),
-                    t("Эх сурвалж", "Source"),
-                    "URL",
-                  ][i]
-                }
-                value={c[k]}
-                set={(v) => change(k, v)}
-              />
-            ),
-          )}
+          {(["id", "name", "year", "province", "district", "grade"] as const).map((k, i) => (
+            <Input
+              key={k}
+              label={
+                [
+                  "ID",
+                  t("Нэр", "Name"),
+                  t("Хичээлийн жил", "Year") + " (2025-2026)",
+                  t("Хот / Аймаг", "Province"),
+                  t("Дүүрэг", "District"),
+                  t("Анги", "Grade"),
+                ][i]
+              }
+              value={c[k]}
+              set={(v) => change(k, v)}
+            />
+          ))}
           <Field label={t("Төрөл", "Round")}>
             <select value={c.round} onChange={(e) => change("round", e.target.value)}>
               {Object.keys(rounds).map((k) => (

@@ -25,19 +25,6 @@ const tags: Record<string, string> = {
   Хэрэгжүүлэлт: "Implementation",
   "Динамик програмчлал": "Dynamic programming",
 }
-function Difficulty({ n }: { n: number }) {
-  const level = n <= 900 ? 1 : n <= 1200 ? 2 : n <= 1600 ? 3 : 4
-  return (
-    <span className={"difficulty d" + level}>
-      <span>
-        {[1, 2, 3, 4].map((i) => (
-          <i key={i} style={{ height: i * 3 + 2, opacity: i <= level ? 1 : 0.22 }} />
-        ))}
-      </span>
-      {n || "–"}
-    </span>
-  )
-}
 export function ProblemTable({
   rows,
   home = false,
@@ -63,11 +50,7 @@ export function ProblemTable({
     </button>
   )
   const field = (p: Problem) =>
-    sort === "name"
-      ? statement(p, en).title
-      : sort === "id"
-        ? p.id
-        : p[sort as "difficulty" | "solved" | "maxScore"]
+    sort === "name" ? statement(p, en).title : sort === "id" ? p.id : p[sort as "solved" | "maxScore"]
   if (!rows.length) return <Status empty />
   return (
     <div className="scroll">
@@ -77,7 +60,6 @@ export function ProblemTable({
             <th>{sortBy("id", "ID")}</th>
             <th>{sortBy("name", t("Бодлогын нэр", "Problem"))}</th>
             <th className="optional">{t("Сэдэв", "Topic")}</th>
-            <th>{sortBy("difficulty", t("Түвшин", "Rating"))}</th>
             {!home && !archiveOnly && (
               <>
                 <th>{sortBy("solved", t("Бодсон", "Solved"))}</th>
@@ -117,9 +99,6 @@ export function ProblemTable({
                         {en ? tags[tag] || tag : tag}
                       </span>
                     ))}
-                  </td>
-                  <td>
-                    <Difficulty n={p.difficulty} />
                   </td>
                   {!home && !archiveOnly && (
                     <>
@@ -281,8 +260,7 @@ export function Problems() {
   const rows = useData<Problem[]>("/problems")
   const [q, search] = useState(""),
     [tag, choose] = useState(""),
-    [mode, set] = useState(""),
-    [difficulty, level] = useState("")
+    [mode, set] = useState("")
   const ready = t("Шалгах боломжтой", "Judge-ready"),
     archive = t("Зөвхөн архив", "Archive only")
   return (
@@ -306,12 +284,6 @@ export function Problems() {
           value={tag}
           onChange={choose}
         />
-        <Choice
-          label={t("Түвшин", "Rating")}
-          items={["≤ 1000", "1001–1500", "1501+"]}
-          value={difficulty}
-          onChange={level}
-        />
         {!archiveOnly && (
           <Choice
             label={t("Бүх төлөв", "All states")}
@@ -332,10 +304,7 @@ export function Problems() {
                     .toLowerCase()
                     .includes(q.toLowerCase())) &&
                 (!tag || x.tags.some((y) => (en ? tags[y] || y : y) === tag)) &&
-                (!mode || x.ready === (mode === ready)) &&
-                (!difficulty ||
-                  (x.difficulty <= 1000 ? "≤ 1000" : x.difficulty <= 1500 ? "1001–1500" : "1501+") ===
-                    difficulty),
+                (!mode || x.ready === (mode === ready)),
             )}
           />
         ) : (

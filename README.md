@@ -56,7 +56,7 @@ try { npm.cmd run admin } finally {
 
 Sign in again. **Удирдлага** appears for moderators and admins. Moderators edit content, upload tests, publish problems, maintain contests and inspect queue usage. Admins also delete unreferenced problems, manage roles and rejudge from individual submission pages. Referenced problems can be unpublished to preserve history.
 
-To add a problem, open [Administration → Problems](http://localhost:5173/#/admin). Fill the form or import the [Mongolian Markdown template](frontend/public/statement.mn.md). Save a draft with at least one subtask, upload the test pairs for each subtask and then publish. See the [upload guide](docs/archive.md#curating-problems).
+To import problems, open [Administration → Problems](http://localhost:5173/#/admin) and use **New → Import ZIPs**. Select up to eight intact CMS ZIPs together. MOJ creates one draft per ZIP and groups tests by prefixes like `s1_` and `s2_`. Include a matching `mapping.json` or configure `CMS_MAPPING_FILE` for exact points. Review the scores, complete the [Mongolian statement](frontend/public/statement.mn.md) and publish when ready. See the [upload guide](docs/archive.md#curating-problems).
 
 ## Build and verify
 

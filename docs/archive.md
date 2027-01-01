@@ -2,11 +2,29 @@
 
 ## Curating problems
 
+### Import CMS ZIPs
+
+Open **Administration → Problems → New → Import ZIPs** (Удирдлага → Бодлогууд → Шинэ → ZIP сонгох). Select one unopened ZIP per problem, up to eight in one selection. Each becomes a private draft. The ID comes from the matching map entry or ZIP filename without its extension. For a custom ID, enter it in a new form before choosing one ZIP. If an ID already exists, a new batch stops without overwriting any problems.
+
+| Files in the ZIP | Result |
+| --- | --- |
+| `s1_01.in`, `s1_01.out`, `s1_02.in`, `s1_02.out` | Two tests in S1 |
+| `s2_01.in`, `s2_01.out` | One test in S2 |
+| Plain pairs such as `01.in`, `01.out` throughout | One S1 group |
+
+Keep all pairs at the root or under `tests/`. Use a consistent naming scheme throughout each ZIP. The importer orders groups numerically and defaults to ALL scoring. The upload limit is 32 MiB combined and 48 MiB expanded across the batch. Limits for each ZIP are listed below.
+
+For exact weights, set `CMS_MAPPING_FILE` to the local path of `Teacher/mapping.json` in `backend/.env` and restart the server. Alternatively select a copy named `mapping.json` alongside the ZIPs. Each entry in the JSON array contains `code`, `title`, `seconds`, `cases`, the ZIP's `sha256`, and `groups`. Each group contains `num`, `points`, optional `constraints` and `tests` (the stems without extensions). MOJ verifies file digests and group membership. Keep this map and all tests outside version control.
+
+Without a matching map, MOJ distributes the total as evenly as possible across groups, with extra points going to the earliest groups. Review or edit the scores. Complete the statement before publishing. For an existing problem, **Replace from ZIP** replaces all subtasks and tests after confirmation. It preserves other saved fields. When the same group names and order are reused without a mapping, current weights, rules and dependencies are kept. Save any other changes separately.
+
+### Edit and publish
+
 1. Verify the source, publication permission and attribution. Keep a record of authorization. Omit restricted files and personal information. The demo JSON in `archive/` illustrates the public statement fields.
-2. Open Administration → Problems → New. Choose a stable ID using letters, digits, underscores and hyphens. Enter the rating, score, attribution, source contest, time in milliseconds and memory in MB. Keep it unpublished during preparation.
+2. Select the imported draft, or open Administration → Problems → New for manual entry. Choose a stable ID using letters, digits, underscores and hyphens. Review points, time in milliseconds and memory in MB.
 3. Type the Mongolian statement or choose **Import Markdown**. Start with **Download template** ([Mongolian](../frontend/public/statement.mn.md) or [optional English](../frontend/public/statement.en.md)). Use UTF-8 up to 1 MiB. The first line is `# Title`, followed by the statement and the headings `## Оролт`, `## Гаралт`, `## Хязгаарлалт` in that order. The English headings Input, Output and Constraints also work. Import fills the fields for that language. Preview inline `$x$` or block `$$x$$` math. Raw HTML and external images are disabled. Add public samples and the editorial separately. Keep hidden tests out of the Markdown.
-4. Add subtasks in dependency order and save. For a simple 100-point problem, add one subtask worth 100 with the ALL rule. Every dependency must be an earlier subtask. Unique names and point totals are validated. Leave the list empty for an archive-only problem. The judge accepts submissions only when every group has tests.
-5. Select an input and output file together to add or replace one pair, or choose one ZIP to **replace the entire selected group**. Uploads take effect immediately. Save other configuration changes separately. Test names are private. Administrators see counts. The API provides no test export.
+4. Review the imported subtasks or add them manually in dependency order and save. For a simple 100-point problem, use one subtask worth 100 with the ALL rule. Every dependency must be an earlier subtask. Unique names and point totals are validated. Leave the list empty for an archive-only problem. The judge accepts submissions only when every group has tests.
+5. For individual corrections, select an input and output file together inside a subtask to add or replace one pair. A ZIP chosen inside that subtask **replaces only that group's tests**. Uploads take effect immediately. Test names are private. Administrators see counts. The API provides no test export.
 6. Verify test counts, limits, checker, sample answers and rights. Select **Publish** and **Save problem**. This publishes to the connected database. A local upload stays on the local server. The static Pages archive is built separately. Check with trusted solutions through the configured provider. Editing tests or changing scoring does not rewrite old results. Rejudge every affected submission if results must be recomputed. Changes to a problem are blocked while jobs for it are outstanding.
 
 Use UTF-8 text without NUL bytes and matching case-sensitive names. The ZIP can use a flat root or one `tests/` directory.
@@ -19,7 +37,7 @@ tests/
   02.out
 ```
 
-Each stem is 1–80 ASCII letters, numbers, underscores or hyphens. The importer reads in memory without extracting to disk. It rejects traversal, extra folders, symlinks, encrypted entries, duplicate or unpaired files, invalid UTF-8, CRC failures and oversize data. Per-file uploads are limited to 8 MiB. ZIP expansion is capped at 16 MiB and 500 pairs per import. `MAX_TEST_BYTES` also applies to each input and output.
+Each stem is 1–80 ASCII letters, numbers, underscores or hyphens. The importer reads in memory without extracting to disk. It rejects traversal, extra folders, symlinks, encrypted entries, duplicate or unpaired files, invalid UTF-8, CRC failures and oversize data. Per-file uploads are limited to 8 MiB. ZIP expansion is capped at 16 MiB and 500 pairs per ZIP. `MAX_TEST_BYTES` also applies to each input and output.
 
 ## Scoring
 

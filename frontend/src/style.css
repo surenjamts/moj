@@ -419,35 +419,9 @@ tbody tr:hover,
   color: var(--accent);
   background: var(--tint);
 }
-.difficulty,
-.difficulty span {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  font-weight: 580;
-  font-size: 13px;
-}
-.difficulty span {
-  gap: 2px;
-  align-items: end;
-}
-.difficulty i {
-  display: block;
-  width: 3px;
-  background: currentColor;
-  border-radius: 1px;
-}
-.d1,
 .good {
   color: var(--good);
 }
-.d2 {
-  color: #3682e1;
-}
-.d3 {
-  color: #dc871c;
-}
-.d4,
 .bad,
 .error {
   color: var(--bad);
@@ -690,6 +664,23 @@ pre {
 input[type="file"] {
   font-size: 12px;
 }
+.cms-import {
+  gap: 12px;
+}
+.cms-import h2 {
+  margin: 0 0 5px;
+}
+.cms-import .muted {
+  line-height: 1.55;
+}
+.archive-picker {
+  position: relative;
+  cursor: pointer;
+}
+.archive-picker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 input[type="file"]::file-selector-button {
   background: var(--tint);
   color: var(--accent);
@@ -857,15 +848,8 @@ input[type="checkbox"] {
     padding: 10px 7px;
     font-size: 12px;
   }
-  .pid,
-  .difficulty {
+  .pid {
     font-size: 11px;
-  }
-  .difficulty {
-    gap: 4px;
-  }
-  .difficulty i {
-    width: 2px;
   }
   .pad {
     padding: 15px;

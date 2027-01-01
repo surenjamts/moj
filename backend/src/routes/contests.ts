@@ -23,8 +23,8 @@ export const contestSchema = z
     duration: z.number().int().positive().max(525600).nullable(),
     freeze: date.nullable(),
     format: z.enum(["IOI", "ICPC"]),
-    attribution: short,
-    url,
+    attribution: short.optional(),
+    url: url.optional(),
     documents: z.array(z.object({ name: short, url: url.refine(Boolean) })).max(50),
     results: z.string().max(100000),
     demo: z.boolean().default(false),
@@ -56,7 +56,12 @@ contests.post("/admin/contests", staff, async (req, res) => {
     }
     return tx.contest.upsert({
       where: { id: data.id },
-      create: { ...data, problems: { create: problems } },
+      create: {
+        ...data,
+        attribution: data.attribution ?? "",
+        url: data.url ?? "",
+        problems: { create: problems },
+      },
       update: { ...data, problems: { deleteMany: {}, create: problems } },
     })
   })
@@ -74,7 +79,7 @@ async function list(userId?: string, editing = false, contestId?: string) {
     include: include(userId),
     orderBy: { start: "desc" },
   })
-  return cs.map(({ problems, _count, participants, ...c }) => {
+  return cs.map(({ problems, _count, participants, attribution, url, ...c }) => {
     const visible = problems.filter((x) => editing || accessible(x.problem))
     return {
       ...c,
