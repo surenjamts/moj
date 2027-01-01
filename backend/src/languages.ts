@@ -1,12 +1,15 @@
 import { Hosted } from "./services/judge0/hosted"
-import { mock } from "./config"
-if (mock) throw Error("Configure JUDGE_PROVIDER=judge0 first")
-new Hosted()
-  .catalog()
+import { docker, mock } from "./config"
+import { provider } from "./services/judge0"
+if (mock) throw Error("Configure JUDGE_PROVIDER=docker or judge0 first")
+const languages = docker ? provider.languages() : new Hosted().catalog()
+languages
   .then((list) => console.table(list))
   .catch(() => {
     console.error(
-      "Could not retrieve the Judge0 language catalog. Check URL, credentials and service status.",
+      docker
+        ? "Check Docker and DOCKER_JUDGE_IMAGE."
+        : "Could not retrieve the Judge0 language catalog. Check URL, credentials and service status.",
     )
     process.exitCode = 1
   })

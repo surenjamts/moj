@@ -23,7 +23,7 @@ function Input({
   return (
     <Field label={label}>
       {area ? (
-        <textarea value={value} onChange={(e) => set(e.target.value)} />
+        <textarea aria-label={label} value={value} onChange={(e) => set(e.target.value)} />
       ) : (
         <input
           disabled={disabled}
@@ -75,6 +75,29 @@ function Block({
 }
 function blank(lang: "mn" | "en"): Statement {
   return { lang, title: "", body: "", input: "", output: "", constraints: "" }
+}
+async function readStatement(file: File, lang: Statement["lang"]): Promise<Statement> {
+  if (file.size > 1024 * 1024) throw Error()
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer())
+  const [heading, ...lines] = text.trim().replace(/\r\n?/g, "\n").split("\n")
+  const title = heading.match(/^#\s+(.+)$/)?.[1].trim()
+  const sections = lines
+    .join("\n")
+    .split(/^##[ \t]+(Оролт|Гаралт|Хязгаарлалт|Input|Output|Constraints)[ \t]*$/gim)
+    .map((s) => s.trim())
+  const [body, inputHeading, input, outputHeading, output, limitHeading, constraints] = sections
+  if (
+    !title ||
+    title.length > 160 ||
+    text.includes("\0") ||
+    sections.length !== 7 ||
+    !/^(Оролт|Input)$/i.test(inputHeading) ||
+    !/^(Гаралт|Output)$/i.test(outputHeading) ||
+    !/^(Хязгаарлалт|Constraints)$/i.test(limitHeading) ||
+    [body, input, output, constraints].some((s) => !s || s.length > 100000)
+  )
+    throw Error()
+  return { lang, title, body, input, output, constraints }
 }
 const fresh: Problem = {
   id: "",
@@ -217,6 +240,14 @@ function ProblemAdmin() {
         <button onClick={() => show(!preview)}>{t("Урьдчилан харах", "Preview")}</button>
       </div>
       {all.error && <Status error={all.error} />}
+      {!editing && (
+        <div className="notice">
+          {t(
+            "Өгүүлбэрээ оруулж, дэд бодлого нэмээд хадгална уу. Дэд бодлого бүрд нууц тестээ оруулсны дараа Нийтлэх гэдгийг сонгоод дахин хадгална уу.",
+            "Enter the statement, add a subtask and save the draft. Upload hidden tests in each subtask, then check Publish and save again.",
+          )}
+        </div>
+      )}
       <Block title={t("Тохиргоо", "Configuration")}>
         <div className="formgrid">
           <Input label="ID" disabled={editing} value={p.id} set={(v) => change("id", v)} />
@@ -278,6 +309,54 @@ function ProblemAdmin() {
               : undefined
           }
         >
+          <div className="split">
+            <Field label={t("Markdown файл оруулах", "Import Markdown")}>
+              <input
+                type="file"
+                accept=".md,.markdown"
+                disabled={busy}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ""
+                  if (!file) return
+                  fail("")
+                  try {
+                    const next = await readStatement(file, s.lang)
+                    if (
+                      (s.title || s.body || s.input || s.output || s.constraints) &&
+                      !confirm(
+                        t(
+                          "Энэ хэлний өгүүлбэрийг солих уу?",
+                          "Replace all statement fields in this language?",
+                        ),
+                      )
+                    )
+                      return
+                    set((prev) => ({
+                      ...prev,
+                      statements: prev.statements.map((x) => (x.lang === s.lang ? next : x)),
+                    }))
+                    info(
+                      t(
+                        "Файлыг уншлаа. Өөрчлөлтөө хадгална уу.",
+                        "Statement imported. Save to keep your changes.",
+                      ),
+                    )
+                  } catch {
+                    fail(
+                      t(
+                        "Загварын дагуу UTF-8 кодчилолтой Markdown файл сонгоно уу (1 MiB хүртэл).",
+                        "Use a UTF-8 Markdown file up to 1 MiB with the headings in the template.",
+                      ),
+                    )
+                  }
+                }}
+              />
+            </Field>
+            <a className="btn" href={import.meta.env.BASE_URL + "statement." + s.lang + ".md"} download>
+              {t("Загвар татах", "Download template")}
+            </a>
+          </div>
           {(["title", "body", "input", "output", "constraints"] as const).map((k, j) => (
             <div key={k}>
               <Input
@@ -399,8 +478,8 @@ function ProblemAdmin() {
               label={
                 g.count +
                 t(
-                  " тест · ZIP файлаар солих эсвэл .in ба .out хос нэмэх",
-                  " tests · Replace by ZIP or add an .in and .out pair",
+                  " тест · 01.in, 01.out хосыг хамт сонгоно уу. ZIP файл энэ дэд бодлогын бүх тестийг солино.",
+                  " tests · Select 01.in and 01.out together. A ZIP replaces all tests in this subtask.",
                 )
               }
             >
@@ -684,7 +763,7 @@ function Users() {
 function Queue() {
   const { t } = useApp()
   const { data: q, error } = useData<{
-    mock: boolean
+    provider: string
     limit: number
     concurrency: number
     used: number
@@ -696,7 +775,7 @@ function Queue() {
     <div className="panel scroll">
       <div className="pad stack">
         <h2>
-          {q.mock ? "Mock" : "Judge0"} · {q.used} / {q.limit} {t("өдрийн гүйцэтгэл", "daily executions")}
+          {q.provider} · {q.used} / {q.limit} {t("өдрийн гүйцэтгэл", "daily executions")}
         </h2>
         <progress className="w-full" value={q.used} max={q.limit || 1} />
         <div className="actions">
@@ -736,7 +815,24 @@ function Queue() {
 export default function Admin() {
   const { t, user } = useApp(),
     [tab, set] = useState(0)
-  if (!user || user.role === "STUDENT") return <Status error="403" />
+  if (!user)
+    return (
+      <section className="panel pad stack">
+        <h1>{t("Удирдлага", "Administration")}</h1>
+        <p>
+          {t(
+            "Бодлого оруулахын тулд админ эсвэл модератор эрхээр нэвтэрнэ үү.",
+            "Sign in as an administrator or moderator to upload problems.",
+          )}
+        </p>
+        <div>
+          <Link className="btn primary" to="/login" state={{ from: "/admin" }}>
+            {t("Нэвтрэх", "Log in")}
+          </Link>
+        </div>
+      </section>
+    )
+  if (user.role === "STUDENT") return <Status error="403" />
   const tabs = [
     t("Бодлогууд", "Problems"),
     t("Олимпиадууд", "Contests"),

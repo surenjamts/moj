@@ -10,6 +10,8 @@
     "dev": "concurrently -k \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w backend && npm run build -w frontend",
     "test": "npm test -w backend",
+    "judge:build": "docker build -t moj-judge:1 ./judge",
+    "test:docker": "npm run test:docker -w backend",
     "db:start": "node scripts/postgres.mjs start",
     "db:stop": "node scripts/postgres.mjs stop",
     "db:migrate": "npm run migrate -w backend",

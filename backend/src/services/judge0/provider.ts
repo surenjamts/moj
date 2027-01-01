@@ -15,9 +15,15 @@ export type Outcome = {
   timeMs?: number
   memoryKb?: number
 }
-export interface Provider {
+interface Catalog {
   validate?(source: string, customInput?: string | null): string | undefined
   languages(): Promise<Compiler[]>
+}
+export type Program = (test: Pick<Execution, "input" | "timeMs" | "memoryMb">) => Promise<Outcome>
+export interface LocalProvider extends Catalog {
+  compile(source: string, language: Compiler): Promise<Program | (Outcome & { verdict: "CE" })>
+}
+export interface Provider extends Catalog {
   submit(items: Execution[]): Promise<string[]>
   poll(tokens: string[]): Promise<Outcome[]>
 }

@@ -2,7 +2,7 @@ import { Router } from "express"
 import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { db, locked, check, midnight, HttpError } from "../db"
-import { env, mock } from "../config"
+import { docker, env, mock, providerName } from "../config"
 import { authenticated, admin, staff } from "../middleware/auth"
 import { id } from "../validation/problem"
 import { accessible, available, problemInclude } from "../controllers/problems"
@@ -31,6 +31,7 @@ submissions.get("/settings", async (req, res) => {
   const languages = await provider.languages().catch(() => [])
   res.json({
     languages: languages.map(({ name, compiler }) => ({ name, compiler })),
+    provider: providerName,
     mock,
     maxBytes: env.MAX_SOURCE_BYTES,
   })
@@ -159,6 +160,7 @@ submissions.post("/admin/rejudge/:id", admin, async (req, res) => {
       s.job?.state === "DONE" &&
         (!s.job.leaseUntil || s.job.leaseUntil <= new Date()) &&
         s.mock === mock &&
+        s.compiler.startsWith("Docker · ") === docker &&
         available(s.problem),
       "Cannot rejudge this submission",
       409,
@@ -200,7 +202,8 @@ submissions.get("/admin/queue", staff, async (req, res) => {
     counts,
     used,
     limit: env.DAILY_EXECUTIONS,
-    concurrency: env.JUDGE0_BATCH ? env.JUDGE0_MAX_CONCURRENT_EXECUTIONS : 1,
+    provider: providerName,
+    concurrency: !docker && env.JUDGE0_BATCH ? env.JUDGE0_MAX_CONCURRENT_EXECUTIONS : 1,
     mock,
   })
 })

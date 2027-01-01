@@ -89,6 +89,17 @@ async function main() {
     await link("Log in")
     await signIn("operator", "Log in")
     await link("Administration")
+    const template = await page.getByRole("link", { name: "Download template" }).getAttribute("href")
+    const markdown = await page.request.get(new URL(template!, page.url()).href)
+    assert.equal(markdown.status(), 200)
+    await page.getByLabel("Import Markdown").setInputFiles({
+      name: "statement.mn.md",
+      mimeType: "text/markdown",
+      buffer: await markdown.body(),
+    })
+    await page.getByText("Statement imported.", { exact: false }).waitFor()
+    assert.equal(await page.getByLabel("Title", { exact: true }).inputValue(), "Хоёр тооны нийлбэр")
+    assert.match(await page.getByLabel("Constraints", { exact: true }).inputValue(), /10\^9/)
     for (const [field, value] of Object.entries({
       ID: "browser_fixture",
       Attribution: "MOJ browser test",
@@ -104,7 +115,7 @@ async function main() {
     await click("Subtask")
     await click("Save problem")
     await page.getByText("Saved", { exact: true }).waitFor()
-    await page.locator("input[type=file]").setInputFiles([
+    await page.locator('input[accept*=".zip"]').setInputFiles([
       { name: "01.in", mimeType: "text/plain", buffer: Buffer.from("1") },
       { name: "01.out", mimeType: "text/plain", buffer: Buffer.from("42") },
     ])

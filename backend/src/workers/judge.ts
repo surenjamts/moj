@@ -2,14 +2,23 @@ import { randomUUID } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
 import { Prisma, Verdict } from "@prisma/client"
 import { db, locked, midnight, Tx } from "../db"
-import { env, mock } from "../config"
+import { docker, env, mock } from "../config"
 import { provider } from "../services/judge0"
-import { Outcome, Provider, ProviderFailure } from "../services/judge0/provider"
+import { LocalProvider, Outcome, Program, Provider, ProviderFailure } from "../services/judge0/provider"
 import { score } from "../services/scoring"
 import { checkers } from "../services/checkers"
 
-type Progress = { results?: Outcome[]; sending?: boolean; tokens?: string[]; deadline?: number }
-const lease = () => new Date(Date.now() + 45000)
+type Progress = {
+  results?: Outcome[]
+  sending?: boolean
+  tokens?: string[]
+  deadline?: number
+  localReserved?: boolean
+}
+const lease = () => new Date(Date.now() + (docker ? 75000 : 45000))
+// A provider change must never forward a queued local submission to a remote server.
+const localCompiler = { startsWith: "Docker · " }
+const submission = { mock, compiler: docker ? localCompiler : { not: localCompiler } }
 const json = (data: unknown) => JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue
 export async function usage(tx: Tx = db) {
   return (
@@ -23,12 +32,12 @@ export async function usage(tx: Tx = db) {
 }
 export async function claim() {
   return locked(async (tx) => {
-    const active = await tx.judgeJob.findFirst({ where: { state: "ACTIVE" } })
+    const active = await tx.judgeJob.findFirst({ where: { state: "ACTIVE", submission } })
     if (active && active.leaseUntil! > new Date()) return null
     const job =
       active ??
       (await tx.judgeJob.findFirst({
-        where: { state: "WAITING", submission: { mock } },
+        where: { state: "WAITING", submission },
         orderBy: [{ queuedAt: "asc" }, { submissionId: "asc" }],
       }))
     if (!job) return null
@@ -51,7 +60,7 @@ const peak = (values: (number | undefined)[]) =>
     undefined,
   )
 const inflight = (v: Verdict) => v === "COMPILING" || v === "PENDING" || v === "RUNNING"
-export async function workOnce(adapter: Provider = provider) {
+export async function workOnce(adapter: Provider | LocalProvider = provider) {
   const job = await claim()
   if (!job) return false
   const { submissionId, owner } = job
@@ -60,6 +69,11 @@ export async function workOnce(adapter: Provider = provider) {
   const uncertainOnArrival = !!state.sending
   const save = async () =>
     db.judgeJob.update({ where, data: { checkpoint: json(state), leaseUntil: lease() } })
+  const status = async (verdict: Verdict) =>
+    db.$transaction([
+      db.judgeJob.update({ where, data: { leaseUntil: lease() } }),
+      db.submission.update({ where: { id: submissionId }, data: { verdict } }),
+    ])
   const pause = async (reason: string, ms: number) => {
     await db.judgeJob.update({ where, data: { reason, leaseUntil: new Date(Date.now() + ms) } })
     return false
@@ -84,7 +98,8 @@ export async function workOnce(adapter: Provider = provider) {
     const total = custom ? 1 : p.groups.reduce((n, g) => n + g._count.tests, 0)
     if (!total) throw Error("No tests")
     const results = (state.results ??= [])
-    const batch = env.JUDGE0_BATCH ? env.JUDGE0_MAX_CONCURRENT_EXECUTIONS : 1
+    const batch = !docker && env.JUDGE0_BATCH ? env.JUDGE0_MAX_CONCURRENT_EXECUTIONS : 1
+    let program: Program | undefined
     while (results.length < total && !results.some((r) => r.verdict === "CE")) {
       const offset = results.length
       // Bound memory to the current batch, regardless of archive size.
@@ -97,36 +112,74 @@ export async function workOnce(adapter: Provider = provider) {
             skip: offset,
             take: state.tokens?.length ?? batch,
           })
+      const record = async (responses: Outcome[]) => {
+        for (const [i, r] of responses.entries()) {
+          if (r.verdict === "IE") throw Error("Provider error")
+          if (r.verdict === "AC")
+            r.verdict = custom
+              ? "EXECUTED"
+              : checkers[p.checker](tests[i].output, r.stdout ?? "", p.tolerance)
+                ? "AC"
+                : "WA"
+          if (!custom) delete r.stdout
+          results.push(r)
+        }
+        delete state.tokens
+        delete state.deadline
+        delete state.localReserved
+        await save()
+      }
       if (!state.tokens) {
-        const language = (await adapter.languages()).find(
-          (l) => l.name === sub.language && l.compiler === sub.compiler,
-        )
-        if (!language) throw Error("Compiler unavailable")
-        const count = await locked(async (tx) => {
-          const remaining = env.DAILY_EXECUTIONS - (await usage(tx))
-          if (remaining <= 0) return 0
-          const executions = Math.min(remaining, tests.length)
-          state.sending = true
-          await tx.judgeJob.update({ where, data: { checkpoint: json(state), leaseUntil: lease() } })
-          await tx.judgeUsage.create({ data: { submissionId, executions, mock } })
-          return executions
-        })
+        const language = program
+          ? undefined
+          : (await adapter.languages()).find(
+              (l) => l.name === sub.language && l.compiler === sub.compiler,
+            )
+        if (!program && !language) throw Error("Compiler unavailable")
+        const count = state.localReserved
+          ? 1
+          : await locked(async (tx) => {
+              const remaining = env.DAILY_EXECUTIONS - (await usage(tx))
+              if (remaining <= 0) return 0
+              const executions = Math.min(remaining, tests.length)
+              if ("compile" in adapter) state.localReserved = true
+              else state.sending = true
+              await tx.judgeJob.update({ where, data: { checkpoint: json(state), leaseUntil: lease() } })
+              await tx.judgeUsage.create({ data: { submissionId, executions, mock } })
+              return executions
+            })
         if (!count) return pause("DAILY_BUDGET", 30000)
+        if ("compile" in adapter) {
+          // Only the reservation and checked outcomes survive restart. Recompile on recovery.
+          if (!program) {
+            await status("COMPILING")
+            const compiled = await adapter.compile(sub.source, language!)
+            if (typeof compiled !== "function") {
+              await record([compiled])
+              break
+            }
+            program = compiled
+            await status("RUNNING")
+          }
+          await record([
+            await program({ input: tests[0].input, timeMs: p.timeMs, memoryMb: p.memoryMb }),
+          ])
+          continue
+        }
         state.tokens = await adapter.submit(
-          tests
-            .slice(0, count)
-            .map((t) => ({
-              input: t.input,
-              source: sub.source,
-              language,
-              timeMs: p.timeMs,
-              memoryMb: p.memoryMb,
-            })),
+          tests.slice(0, count).map((t) => ({
+            input: t.input,
+            source: sub.source,
+            language: language!,
+            timeMs: p.timeMs,
+            memoryMb: p.memoryMb,
+          })),
         )
         state.deadline = Date.now() + env.JUDGE0_TIMEOUT_SECONDS * 1000
         state.sending = false
         await save()
       }
+      if ("compile" in adapter) throw Error("Unexpected hosted checkpoint")
       let wait = 300
       for (;;) {
         if (Date.now() > state.deadline!) throw Error("Poll timeout")
@@ -137,20 +190,7 @@ export async function workOnce(adapter: Provider = provider) {
           if (e instanceof ProviderFailure && e.status < 500 && e.status !== 429) throw e
         }
         if (responses.length === state.tokens!.length && !responses.some((r) => inflight(r.verdict))) {
-          for (const [i, r] of responses.entries()) {
-            if (r.verdict === "IE") throw Error("Provider error")
-            if (r.verdict === "AC")
-              r.verdict = custom
-                ? "EXECUTED"
-                : checkers[p.checker](tests[i].output, r.stdout ?? "", p.tolerance)
-                  ? "AC"
-                  : "WA"
-            if (!custom) delete r.stdout
-            results.push(r)
-          }
-          delete state.tokens
-          delete state.deadline
-          await save()
+          await record(responses)
           break
         }
         const v = responses.some((r) => r.verdict === "COMPILING")
@@ -158,10 +198,7 @@ export async function workOnce(adapter: Provider = provider) {
           : responses.some((r) => r.verdict === "RUNNING")
             ? "RUNNING"
             : "PENDING"
-        await db.$transaction([
-          db.judgeJob.update({ where, data: { leaseUntil: lease() } }),
-          db.submission.update({ where: { id: submissionId }, data: { verdict: v } }),
-        ])
+        await status(v)
         await sleep(wait)
         wait = Math.min(wait * 2, 5000)
       }
@@ -219,7 +256,9 @@ export async function workOnce(adapter: Provider = provider) {
         ? "PROVIDER_" + error.status
         : state.sending
           ? "DISPATCH_UNCERTAIN"
-          : "PROVIDER_ERROR"
+          : docker
+            ? "DOCKER_ERROR"
+            : "PROVIDER_ERROR"
     await db.$transaction([
       db.judgeJob.update({
         where,

@@ -10,6 +10,7 @@
     "admin": "tsx src/admin.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:browser": "tsx tests/browser.ts",
+    "test:docker": "tsx --test tests/docker.ts",
     "generate": "prisma generate",
     "judge:languages": "tsx src/languages.ts",
     "archive:export": "tsx src/exportArchive.ts",

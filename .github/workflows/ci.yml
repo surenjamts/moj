@@ -35,6 +35,8 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run test:browser -w backend
+      - run: npm run judge:build
+      - run: npm run test:docker
   pages:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify

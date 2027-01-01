@@ -16,7 +16,7 @@ async function readPublicArchive(path: string) {
   if (!result) throw Error("404")
   return result
 }
-export type Settings = { languages: Language[]; mock: boolean; maxBytes: number }
+export type Settings = { languages: Language[]; provider: string; mock: boolean; maxBytes: number }
 export const Context = createContext({
   en: false,
   dark: false,

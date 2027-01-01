@@ -7,7 +7,11 @@ export const env = z
     DATABASE_URL: z.string().min(1),
     PORT: integer(4000),
     FRONTEND_ORIGIN: z.string().default("http://localhost:5173"),
-    JUDGE_PROVIDER: z.enum(["mock", "judge0"]).default("mock"),
+    JUDGE_PROVIDER: z.enum(["mock", "docker", "judge0"]).default("mock"),
+    DOCKER_JUDGE_IMAGE: z
+      .string()
+      .regex(/^[a-z0-9][a-zA-Z0-9._/:@-]*$/)
+      .default("moj-judge:1"),
     JUDGE0_BASE_URL: z.url().default("https://ce.judge0.com"),
     JUDGE0_API_KEY: z.string().default(""),
     JUDGE0_AUTH_MODE: z.enum(["standard", "rapidapi"]).default("standard"),
@@ -26,13 +30,16 @@ export const env = z
   })
   .parse(process.env)
 export const mock = env.JUDGE_PROVIDER === "mock"
+export const docker = env.JUDGE_PROVIDER === "docker"
+export const providerName = mock ? "Mock" : docker ? "Docker" : "Judge0"
 // Keep the archive and accounts available while the operator provisions RapidAPI.
-export const judgeConfigured = mock || env.JUDGE0_AUTH_MODE !== "rapidapi" || !!env.JUDGE0_API_KEY
+export const judgeConfigured =
+  mock || docker || env.JUDGE0_AUTH_MODE !== "rapidapi" || !!env.JUDGE0_API_KEY
 if (
-  !mock &&
+  env.JUDGE_PROVIDER === "judge0" &&
   (!env.JUDGE0_BASE_URL.startsWith("https://") ||
     (env.JUDGE0_AUTH_MODE === "rapidapi" && !env.JUDGE0_RAPIDAPI_HOST))
 )
   throw Error("Check HTTPS and Judge0 configuration")
 if (process.env.NODE_ENV === "production" && (mock || !env.FRONTEND_ORIGIN.startsWith("https://")))
-  throw Error("Production requires HTTPS and Judge0")
+  throw Error("Production requires HTTPS and a real judging provider")

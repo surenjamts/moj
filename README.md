@@ -16,11 +16,24 @@ npm.cmd run setup
 npm.cmd run dev
 ```
 
-Open [localhost:5173](http://localhost:5173/). Vite proxies `/api` to the loopback API on port 4000. No Docker, WSL, system PostgreSQL install, paid API, or local C++ compiler is needed. The development helper runs PostgreSQL 17 from npm, binds it to `127.0.0.1:55432`, generates a random password in `backend/.env`, and keeps database files under `.local/data`. Both paths are ignored. Keep the credential file and data directory together. The local role owns the cluster and is only for development.
+Open [localhost:5173](http://localhost:5173/). Vite proxies `/api` to the loopback API on port 4000. The default mock mode works without Docker or a compiler. The development helper runs PostgreSQL 17 from npm, binds it to `127.0.0.1:55432`, generates a random password in `backend/.env`, and keeps database files under `.local/data`. Both paths are ignored. Keep the credential file and data directory together. The local role owns the cluster and is only for development.
 
 After a reboot use `npm.cmd run db:start` then `npm.cmd run dev`. Stop the development servers with Ctrl+C and the local database with `npm.cmd run db:stop`. For an existing PostgreSQL instance skip `setup`, copy `.env.example` to `backend/.env`, set `DATABASE_URL`, then run `npm.cmd run db:migrate` and optionally `npm.cmd run db:seed`. Seeding skips existing demo IDs.
 
-### Try the workflow
+### Compile C++17 and C++20 locally
+
+Start Docker Desktop in Linux container mode. Run `npm.cmd run judge:build` once from the repository root. In `backend/.env`, change the existing provider line and set the image name. Preserve your database URL.
+
+```dotenv
+JUDGE_PROVIDER=docker
+DOCKER_JUDGE_IMAGE=moj-judge:1
+```
+
+An existing compatible `cms-practice-judge:1` image also works. Set its name as `DOCKER_JUDGE_IMAGE` to skip building. Restart `npm.cmd run dev`, refresh the browser and check for **Docker · GCC** in the compiler selector. Run `npm.cmd run test:docker` for an isolated upload, compilation and scoring test. This uses the local Docker daemon and a temporary database schema. No hosted judge key is required.
+
+Open [MOJ001](http://localhost:5173/#/problems/MOJ001), load [the reference source](archive/MOJ001.cpp) through the C++ file picker and submit. An old mock practice submission can be sent as a new submission with **Resubmit with Docker**. See [Docker operation and limits](docs/operations.md#local-docker-judge).
+
+### Try the workflow in mock mode
 
 1. Select **Нэвтрэх → Шинээр бүртгүүлэх** to register a pseudonym. The globe menu switches to English.
 2. Open **Олимпиадууд**, choose practice I and start a virtual run. Select MOJ001 from the contest.
@@ -43,6 +56,8 @@ try { npm.cmd run admin } finally {
 
 Sign in again. **Удирдлага** appears for moderators and admins. Moderators edit content, upload tests, publish problems, maintain contests and inspect queue usage. Admins also delete unreferenced problems, manage roles and rejudge from individual submission pages. Referenced problems can be unpublished to preserve history.
 
+To add a problem, open [Administration → Problems](http://localhost:5173/#/admin). Fill the form or import the [Mongolian Markdown template](frontend/public/statement.mn.md). Save a draft with at least one subtask, upload the test pairs for each subtask and then publish. See the [upload guide](docs/archive.md#curating-problems).
+
 ## Build and verify
 
 ```powershell
@@ -58,7 +73,8 @@ npm.cmd run test:browser -w backend
 | Path | Purpose |
 | --- | --- |
 | `frontend/` | React, Vite, Tailwind, hash routes, local Monaco workers, Markdown and KaTeX |
-| `backend/src/` | Express API, role checks, validation, Judge0 and mock adapters, PostgreSQL worker |
+| `backend/src/` | Express API, role checks, validation, Docker, Judge0 and mock adapters, PostgreSQL worker |
+| `judge/` | Debian GCC image and single-use container runner |
 | `backend/prisma/` | Schema and versioned SQL migrations |
 | `packages/shared/` | TypeScript API types |
 | `archive/` | Public original Markdown fields in JSON and reference C++ solutions |

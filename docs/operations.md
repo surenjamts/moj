@@ -2,11 +2,11 @@
 
 ## Architecture
 
-The browser sends C++ and a UUID to Express. The API checks a seven-day, revocable opaque session, reads the current database role, validates the problem and contest window, then writes a submission and job atomically. The same user and UUID return the existing submission. PostgreSQL advisory locks serialize admission, configuration changes and short worker decisions. The worker never executes student source. It sends code and input to the configured hosted provider over HTTPS. Expected answers stay in PostgreSQL. Local checker code compares the returned output and scoring runs before a single result transaction commits.
+The browser sends C++ and a UUID to Express. The API checks a seven-day, revocable opaque session, reads the current database role, validates the problem and contest window, then writes a submission and job atomically. The same user and UUID return the existing submission. PostgreSQL advisory locks serialize admission, configuration changes and short worker decisions. The worker delegates compilation and execution to Docker containers or a configured hosted provider. Expected answers stay with MOJ. Local checker code compares the returned output and scoring runs before a single result transaction commits.
 
 The hosted adapter uses [Judge0 CE's submission, language and batch APIs](https://ce.judge0.com/). Source, standard input and returned text streams use Base64. It requests network isolation, CPU, wall, memory and file limits. The configured instance must honor these settings. Check the provider's configuration, billing, data retention and authorization to process private tests before enabling production traffic. No key or provider job token belongs in a frontend variable, URL in the browser, or public log.
 
-There is one active job lease per database. Each dispatch contains at most the configured batch width. With batching off, dispatch is serial. The worker fetches only the current batch of tests and polls at increasing intervals from 300 ms up to 5 seconds. A 45-second lease and a random ownership value fence expired workers. Database checkpoints preserve provider tokens, poll deadline and completed results. On restart the worker resumes polling known tokens. If a crash left a create request in doubt, the job becomes IE for manual review. There is no automatic retry of a paid POST. Provider failures can pause dispatch for a minute. Unknown program metrics remain null. Only the owner receives code, custom output and compiler messages. Runtime stderr is discarded.
+There is one active job lease per provider and database. Drain the queue before changing providers or compiler versions. Jobs stay assigned to their original provider. With Judge0 each dispatch contains at most the configured batch width. With batching off, dispatch is serial. The worker fetches only the current batch of tests and polls at increasing intervals from 300 ms up to 5 seconds. A 45-second lease and a random ownership value fence expired workers. Database checkpoints preserve provider tokens, poll deadline and completed results. On restart the worker resumes polling known tokens. If a crash left a create request in doubt, the job becomes IE for manual review. There is no automatic retry of a paid POST. Provider failures can pause dispatch for a minute. Unknown program metrics remain null. Only the owner receives code, custom output and compiler messages. Runtime stderr is discarded.
 
 The administration dashboard counts **reserved executions**. A rejected or ambiguous POST may consume a local reservation. The count is conservative and is independent of the provider invoice. A batch of ten tests reserves ten executions. Polling and compiler discovery may incur additional request charges on a metered plan. Compare the dashboard to the provider's counters. At the UTC daily maximum, new submissions are blocked and unfinished jobs wait for the budget to reset. An administrator can also set the daily budget to zero and restart to pause new dispatch. Let in-flight calls settle before maintenance.
 
@@ -20,7 +20,8 @@ Set variables in the cloud service's secret manager or in `backend/.env` locally
 | `NODE_ENV` | `production` enforces HTTPS for the application API and rejects mock mode. |
 | `PORT`, `FRONTEND_ORIGIN` | Defaults are `4000` and `http://localhost:5173`. Set the exact frontend origin, without its path or trailing slash. |
 | `TRUST_PROXY_HOPS` | Default 0. Use the number of trusted reverse proxies. Restrict direct access to the service and ensure the last proxy overwrites forwarding headers. See [Express proxy settings](https://expressjs.com/en/guide/behind-proxies/). |
-| `JUDGE_PROVIDER` | `mock` locally or `judge0` for live C++. Use separate development and production databases. |
+| `JUDGE_PROVIDER` | `mock` for simulations, `docker` for local GCC or `judge0` for hosted execution. Use separate development and production databases. |
+| `DOCKER_JUDGE_IMAGE` | Trusted local image with the MOJ runner. Defaults to `moj-judge:1`. |
 | `JUDGE0_BASE_URL` | Hosted HTTPS API root without `/submissions`. |
 | `JUDGE0_AUTH_MODE`, `JUDGE0_API_KEY` | `standard` uses X-Auth-Token. `rapidapi` uses X-RapidAPI-Key. Keep the key server-side. |
 | `JUDGE0_RAPIDAPI_HOST` | Required with RapidAPI. Copy the host from the subscribed endpoint. |
@@ -32,6 +33,16 @@ Set variables in the cloud service's secret manager or in `backend/.env` locally
 | `COOLDOWN_SECONDS` | Default 5. The API additionally limits requests by IP, with a stricter authentication limit. |
 | `MAX_SOURCE_BYTES`, `MAX_TEST_BYTES` | Defaults 65,536 and 1,048,576 bytes. The latter also caps custom input. |
 | `ADMIN_HANDLE`, `ADMIN_PASSWORD` | Temporary values only for `npm run admin`. Unset immediately after use. |
+
+## Local Docker judge
+
+Follow the [local setup](../README.md#compile-c17-and-c20-locally). The backend process needs the Docker CLI and access to a Linux container engine. Use a trusted local Docker context. Build with `npm run judge:build` or select an existing compatible image. The worker resolves the local image ID and reads the installed GCC version. It uses that ID for compilation and every test of a submission. It never pulls images while judging. Check `npm run judge:languages -w backend` and `npm run test:docker` before use.
+
+The worker compiles once with GCC, C++17 or C++20, and `-O2 -pipe`. Compilation has a 15-second wall limit, 768 MiB of container memory and a 16 MiB binary limit. The executable stays in worker memory. Each test starts a fresh container with one standard input. The checker receives at most 1 MiB of stdout. Containers use one CPU, a non-root user, no network, no host mounts, a read-only root, a temporary work directory, dropped capabilities and process limits. The runner measures elapsed wall time and peak child RSS. A run exceeding the configured peak RSS or reporting a container OOM receives MLE. The container memory ceiling includes 24 MiB of additional space for the supervisor and temporary files. RSS includes launch overhead, so use realistic limits.
+
+Docker jobs run serially with a 75-second renewable lease. The worker checkpoints the reservation and completed verdicts between tests. If interrupted, it recompiles on recovery and retries the unfinished test using the same reservation. Docker and Judge0 share the live daily budget. Check **Administration → Queue** for errors, confirm the engine and image are available, then retry. An administrator can rejudge a completed submission using the same compiler. A new Docker submission from an old mock practice run preserves the original result.
+
+Keep the local development server on loopback. For a public site, use an independently protected judging environment on dedicated infrastructure and an HTTPS API with a persistent database. Keep the Docker socket private and out of submission containers. The Render starter below is configured for Judge0. The GitHub Pages frontend has no Docker daemon or private database.
 
 ## Live Judge0 check
 

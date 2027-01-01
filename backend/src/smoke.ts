@@ -1,11 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises"
-import { env, mock } from "./config"
+import { env } from "./config"
 import { Hosted } from "./services/judge0/hosted"
 import { ProviderFailure } from "./services/judge0/provider"
 
 // Opt-in live test. No user code, private inputs, database writes or retries of POST.
 async function checkHostedCompiler() {
-  if (mock) throw Error("Select the hosted provider first")
+  if (env.JUDGE_PROVIDER !== "judge0") throw Error("Select the hosted provider first")
   const service = new Hosted()
   const language = (await service.languages()).find((l) => l.name === "C++17")
   if (!language) throw Error("C++17 unavailable")

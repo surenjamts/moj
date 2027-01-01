@@ -278,8 +278,10 @@ export function History({ query = "" }: { query?: string }) {
 }
 export function SubmissionPage() {
   const { id } = useParams(),
-    { t, user } = useApp()
+    { t, user, settings } = useApp(),
+    go = useNavigate()
   const [err, fail] = useState("")
+  const [sending, setSending] = useState(false)
   const { data: s, error, reload } = useData<Submission>("/submissions/" + id, 3000)
   if (!s) return <Status error={error} />
   const r = s.result
@@ -301,22 +303,50 @@ export function SubmissionPage() {
           >
             {s.problemId}
           </Link>
-          {user?.role === "ADMIN" && !["RUNNING", "COMPILING", "PENDING"].includes(s.verdict) && (
+          {s.mock && s.source && !s.contestId && settings?.provider === "Docker" && (
             <button
+              className="primary"
+              disabled={sending || !settings.languages.length}
               onClick={async () => {
+                setSending(true)
+                fail("")
                 try {
-                  fail("")
-                  await api("/admin/rejudge/" + id, "POST")
-                  reload()
+                  const next = await api<{ id: number }>("/submissions", "POST", {
+                    requestId: crypto.randomUUID(),
+                    problemId: s.problemId,
+                    language: s.language,
+                    source: s.source,
+                    customInput: s.custom ? s.customInput : undefined,
+                  })
+                  go("/submissions/" + next.id)
                 } catch (e) {
                   fail((e as Error).message)
+                } finally {
+                  setSending(false)
                 }
               }}
             >
-              <RotateCw />
-              {t("Дахин шалгах", "Rejudge")}
+              <Send /> {t("Docker ашиглан дахин илгээх", "Resubmit with Docker")}
             </button>
           )}
+          {user?.role === "ADMIN" &&
+            settings?.languages.some((l) => l.name === s.language && l.compiler === s.compiler) &&
+            !["RUNNING", "COMPILING", "PENDING"].includes(s.verdict) && (
+              <button
+                onClick={async () => {
+                  try {
+                    fail("")
+                    await api("/admin/rejudge/" + id, "POST")
+                    reload()
+                  } catch (e) {
+                    fail((e as Error).message)
+                  }
+                }}
+              >
+                <RotateCw />
+                {t("Дахин шалгах", "Rejudge")}
+              </button>
+            )}
         </div>
       </div>
       {err && <Status error={err} />}
@@ -334,8 +364,8 @@ export function SubmissionPage() {
           <div className="notice">
             {s.mock
               ? t(
-                    "Энэ илгээлтийг C++ хөрвүүлэгчээр шалгаагүй. Туршилтын горим зөвхөн жишээ шийдэл ба тогтмол гаралтыг дэмждэг.",
-                    "This submission was never compiled. Offline mode only supports bundled solutions and literal output fixtures.",
+                  "Энэ илгээлтийг C++ хөрвүүлэгчээр шалгаагүй. Туршилтын горим зөвхөн жишээ шийдэл ба тогтмол гаралтыг дэмждэг.",
+                  "This submission was never compiled. Offline mode only supports bundled solutions and literal output fixtures.",
                 )
               : t("Шалгах үйлчилгээнд алдаа гарлаа.", "Provider error. Contact an administrator.")}
           </div>

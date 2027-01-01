@@ -43,8 +43,8 @@ function Submit({ p }: { p: Problem }) {
       fail(
         message === "OFFLINE_SOURCE_UNSUPPORTED"
           ? t(
-              "Илгээгээгүй. Туршилтын горимд таны C++ кодыг ажиллуулах боломжгүй. Жишээ шийдлийг оруулах эсвэл Judge0 үйлчилгээг холбоно уу.",
-              "Nothing was submitted. Offline mode cannot run your C++. Load a reference solution to test the interface, or connect Judge0 to judge your code.",
+              "Илгээгээгүй. Туршилтын горимд C++ код ажиллахгүй. Жишээ шийдлийг оруулах эсвэл Docker, Judge0 үйлчилгээг тохируулна уу.",
+              "Nothing was submitted. Offline mode cannot run your C++. Load a reference solution or configure Docker or Judge0.",
             )
           : message === "OFFLINE_INPUT_UNSUPPORTED"
             ? t(
@@ -120,7 +120,18 @@ function Submit({ p }: { p: Problem }) {
           <textarea className="font-mono" value={input} onChange={(e) => type(e.target.value)} />
         </Field>
         {error && <Status error={error} />}
-        {!lang && <Status error={t("Хөрвүүлэгч олдсонгүй", "Compiler unavailable")} />}
+        {!lang && (
+          <Status
+            error={
+              settings?.provider === "Docker"
+                ? t(
+                    "Docker болон шүүгчийн дүрсийг шалгаад хуудсаа шинэчилнэ үү.",
+                    "Check Docker and the judge image, then refresh this page.",
+                  )
+                : t("Хөрвүүлэгч олдсонгүй", "Compiler unavailable")
+            }
+          />
+        )}
         {user ? (
           <div className="split">
             <button disabled={busy || !lang} onClick={() => submit(true)}>

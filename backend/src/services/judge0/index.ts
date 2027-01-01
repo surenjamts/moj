@@ -1,5 +1,10 @@
-import { mock } from "../../config"
+import { docker, mock } from "../../config"
+import { Docker } from "../docker"
 import { Offline } from "./mock"
 import { Hosted } from "./hosted"
-import { Provider } from "./provider"
-export const provider: Provider = mock ? new Offline() : new Hosted()
+import { LocalProvider, Provider } from "./provider"
+export const provider: Provider | LocalProvider = mock
+  ? new Offline()
+  : docker
+    ? new Docker()
+    : new Hosted()
