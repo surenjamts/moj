@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client"
 import { db, Tx, check } from "../db"
-import { ProblemInput, validateGroups } from "../validation/problem"
+import { ProblemInput, statementBody, validateGroups } from "../validation/problem"
 import { visibleScores } from "./eligibility"
 import { mock } from "../config"
 export const problemInclude = {
@@ -25,7 +25,12 @@ export function present(p: Full, editing = false, summary = false) {
   return {
     ...rest,
     tags: tags.map((t) => t.name),
-    statements: summary ? statements.map(({ title, lang }) => ({ title, lang })) : statements,
+    // Keep the original Markdown for editing. The public page already displays the title.
+    statements: summary
+      ? statements.map(({ title, lang }) => ({ title, lang }))
+      : editing
+        ? statements
+        : statements.map((s) => ({ ...s, body: statementBody(s.body) })),
     samples: summary ? [] : samples,
     editorial:
       summary || (!editing && contests.some((c) => c.contest.end > new Date()))

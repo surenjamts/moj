@@ -10,7 +10,24 @@ import { splitTests } from "../src/services/cms"
 import { simulate } from "../src/services/judge0/mock"
 import { examples } from "../src/examples"
 import { env } from "../src/config"
-import { validateGroups } from "../src/validation/problem"
+import { problemSchema, validateGroups } from "../src/validation/problem"
+import { publicProblem } from "../src/publicArchive"
+
+test("single statement supports free text, optional title and empty unpublished drafts", () => {
+  const parse = (body: string, title?: string, published = true) =>
+    problemSchema.parse({
+      ...publicProblem(examples[0]),
+      published,
+      statements: [{ lang: "mn", title, body }],
+    }).statements[0]
+  assert.equal(parse("A complete statement").title, examples[0].id)
+  assert.equal(parse("Зөвхөн текст", "Тоглоом").title, "Тоглоом")
+  assert.equal(parse("# Шинэ нэр\r\n\r\nТекст", "Тоглоом").title, "Шинэ нэр")
+  assert.equal(parse("## Custom section\n\nContents").body, "## Custom section\n\nContents")
+  assert.equal(parse("", undefined, false).body, "")
+  assert.throws(() => parse(" "))
+  assert.throws(() => parse("# Title only"))
+})
 
 test("exact checker preserves whitespace; tokens accept CRLF and reject extras", () => {
   assert.ok(checkers.EXACT("л\n", "л\n", 0))

@@ -91,8 +91,28 @@ async function main() {
     await signIn("operator", "Log in")
     await link("Administration")
     await page.getByLabel("CMS ZIP").waitFor({ state: "attached" })
-    for (const field of ["Rating", "Attribution", "Original contest", "URL"])
+    for (const field of [
+      "Rating",
+      "Attribution",
+      "Original contest",
+      "URL",
+      "Title",
+      "Input",
+      "Output",
+      "Constraints",
+    ])
       assert.equal(await page.getByLabel(field, { exact: true }).count(), 0)
+    const editor = page.getByLabel("Statement", { exact: true })
+    const selectProblem = page.getByLabel("Select problem")
+    await selectProblem.selectOption("MOJ001")
+    assert.equal(await page.locator("textarea:visible").count(), 1)
+    const original = await editor.inputValue()
+    assert.match(original, /## Оролт[\s\S]+## Гаралт[\s\S]+## Хязгаарлалт/)
+    await click("English")
+    assert.match(await editor.inputValue(), /## Input[\s\S]+## Output[\s\S]+## Constraints/)
+    await click("Монгол")
+    assert.equal(await editor.inputValue(), original)
+    await click("New")
     const testZip = Buffer.from(
       zipSync({
         "s2_01.in": strToU8("2"),
@@ -113,6 +133,17 @@ async function main() {
     await click("zip_beta")
     assert.equal(await page.getByLabel("ID", { exact: true }).inputValue(), "zip_beta")
     assert.equal(await db.problem.count({ where: { id: { startsWith: "zip_" }, published: false } }), 2)
+    const plain = "Өгөгдсөн тоог хоёр дахин ихэсгэж хэвлэ."
+    await editor.fill(plain)
+    await page.getByLabel("Publish", { exact: true }).check()
+    await click("Save problem")
+    await page.getByText("Saved", { exact: true }).waitFor()
+    assert.equal(await editor.inputValue(), plain)
+    await page.goto(base + "/#/problems/zip_beta")
+    await page.getByText(plain, { exact: true }).waitFor()
+    for (const label of ["Input", "Output", "Constraints"])
+      assert.equal(await page.getByRole("heading", { name: label, exact: true }).count(), 0)
+    await link("Administration")
     await click("New")
     const template = await page.getByRole("link", { name: "Download template" }).getAttribute("href")
     const markdown = await page.request.get(new URL(template!, page.url()).href)
@@ -123,17 +154,10 @@ async function main() {
       buffer: await markdown.body(),
     })
     await page.getByText("Statement imported.", { exact: false }).waitFor()
-    assert.equal(await page.getByLabel("Title", { exact: true }).inputValue(), "Хоёр тооны нийлбэр")
-    assert.match(await page.getByLabel("Constraints", { exact: true }).inputValue(), /10\^9/)
-    for (const [field, value] of Object.entries({
-      ID: "browser_fixture",
-      Title: "Жишээ",
-      Statement: "Print $42$. <script>throw Error('unsafe')</script>",
-      Input: "An integer.",
-      Output: "42",
-      Constraints: "$1 \\le n \\le 3$",
-    }))
-      await page.getByLabel(field, { exact: true }).fill(value)
+    assert.match(await editor.inputValue(), /^# Хоёр тооны нийлбэр[\s\S]+10\^9/)
+    await page.getByLabel("ID", { exact: true }).fill("browser_fixture")
+    const text = "# Жишээ\n\nPrint $42$. <script>throw Error('unsafe')</script>"
+    await editor.fill(text)
     await click("Preview")
     await page.locator(".katex").first().waitFor()
     await click("Subtask")
@@ -148,6 +172,10 @@ async function main() {
     await click("Save problem")
     await page.getByText("Saved", { exact: true }).waitFor()
     assert.equal(await db.problem.count({ where: { id: "browser_fixture", published: true } }), 1)
+    assert.equal(await editor.inputValue(), text)
+    const published = await (await page.request.get(base + "/api/problems/browser_fixture")).json()
+    assert.equal(published.statements[0].title, "Жишээ")
+    assert.equal(published.statements[0].body, text.split("\n\n")[1])
     page.once("dialog", (dialog) => dialog.accept())
     await click("Delete")
     await page.getByLabel("ID", { exact: true }).isEnabled()

@@ -76,28 +76,27 @@ function Block({
 function blank(lang: "mn" | "en"): Statement {
   return { lang, title: "", body: "", input: "", output: "", constraints: "" }
 }
-async function readStatement(file: File, lang: Statement["lang"]): Promise<Statement> {
+// Render legacy fields together until the author edits the document.
+function statementText(s: Statement) {
+  if (!s.input && !s.output && !s.constraints) return s.body
+  const mn = s.lang === "mn"
+  return [
+    s.title && "# " + s.title,
+    s.body,
+    s.input && (mn ? "## Оролт" : "## Input") + "\n\n" + s.input,
+    s.output && (mn ? "## Гаралт" : "## Output") + "\n\n" + s.output,
+    s.constraints && (mn ? "## Хязгаарлалт" : "## Constraints") + "\n\n" + s.constraints,
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+}
+async function readStatement(file: File) {
   if (file.size > 1024 * 1024) throw Error()
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer())
-  const [heading, ...lines] = text.trim().replace(/\r\n?/g, "\n").split("\n")
-  const title = heading.match(/^#\s+(.+)$/)?.[1].trim()
-  const sections = lines
-    .join("\n")
-    .split(/^##[ \t]+(Оролт|Гаралт|Хязгаарлалт|Input|Output|Constraints)[ \t]*$/gim)
-    .map((s) => s.trim())
-  const [body, inputHeading, input, outputHeading, output, limitHeading, constraints] = sections
-  if (
-    !title ||
-    title.length > 160 ||
-    text.includes("\0") ||
-    sections.length !== 7 ||
-    !/^(Оролт|Input)$/i.test(inputHeading) ||
-    !/^(Гаралт|Output)$/i.test(outputHeading) ||
-    !/^(Хязгаарлалт|Constraints)$/i.test(limitHeading) ||
-    [body, input, output, constraints].some((s) => !s || s.length > 100000)
-  )
-    throw Error()
-  return { lang, title, body, input, output, constraints }
+  const text = new TextDecoder("utf-8", { fatal: true })
+    .decode(await file.arrayBuffer())
+    .replace(/\r\n?/g, "\n")
+  if (!text.trim() || text.length > 401000 || text.includes("\0")) throw Error()
+  return text
 }
 const fresh: Problem = {
   id: "",
@@ -122,6 +121,7 @@ function ProblemAdmin() {
   const { t, user } = useApp(),
     all = useData<Problem[]>("/admin/problems")
   const [p, set] = useState(fresh),
+    [lang, setLang] = useState<Statement["lang"]>("mn"),
     [batch, setBatch] = useState<Imported[]>([]),
     [importing, setImporting] = useState(false),
     [editing, edit] = useState(false),
@@ -130,6 +130,9 @@ function ProblemAdmin() {
     [preview, show] = useState(false),
     [busy, wait] = useState(false)
   const batchGroups = batch.flatMap(({ problem }) => problem.groups)
+  const current = p.statements.find((s) => s.lang === lang) ?? p.statements[0]
+  const documentText = statementText(current)
+  const hasEnglish = p.statements.some((s) => s.lang === "en")
   const totalTests = batchGroups.reduce((n, g) => n + g.count, 0)
   const selectedImport = batch.find(({ problem }) => problem.id === p.id)
   const testCount = (n: number) => n + " " + t("тест", n === 1 ? "test" : "tests")
@@ -138,11 +141,20 @@ function ProblemAdmin() {
     info("")
   }
   function select(value?: Problem) {
+    setLang("mn")
     setBatch([])
     set(value ?? fresh)
     edit(!!value)
     info("")
     fail("")
+  }
+  function updateStatement(body: string) {
+    change(
+      "statements",
+      p.statements.map((s) =>
+        s.lang === current.lang ? { ...blank(s.lang), title: s.title, body } : s,
+      ),
+    )
   }
   async function importZips(files: File[]) {
     if (!files.length || busy) return
@@ -371,6 +383,7 @@ function ProblemAdmin() {
                       )
                         return
                       const match = all.data?.find((r) => r.id === x.id)
+                      setLang("mn")
                       set(match ?? x)
                       fail("")
                       info("")
@@ -450,47 +463,96 @@ function ProblemAdmin() {
           onChange={(v) => change("binary", v)}
         />
       </Block>
-      {p.statements.map((s, i) => (
-        <Block
-          key={s.lang}
-          title={s.lang.toUpperCase() + " · Markdown / KaTeX"}
-          remove={
-            s.lang === "en"
-              ? () =>
+      <section className="panel pad stack statement-editor">
+        <div className="split">
+          <h2>
+            <label htmlFor="statement-body">{t("Бодлогын нөхцөл", "Statement")}</label>
+          </h2>
+          <div className="actions">
+            {hasEnglish && (
+              <button
+                type="button"
+                aria-pressed={current.lang === "mn"}
+                className={current.lang === "mn" ? "primary" : ""}
+                onClick={() => setLang("mn")}
+              >
+                Монгол
+              </button>
+            )}
+            <button
+              type="button"
+              aria-pressed={current.lang === "en"}
+              className={current.lang === "en" ? "primary" : ""}
+              onClick={() => {
+                if (!hasEnglish) change("statements", [...p.statements, blank("en")])
+                setLang("en")
+              }}
+            >
+              {hasEnglish ? "English" : "+ English"}
+            </button>
+            {current.lang === "en" && (
+              <button
+                type="button"
+                className="bad"
+                aria-label={t("Орчуулга устгах", "Remove translation")}
+                onClick={() => {
+                  if (
+                    documentText &&
+                    !confirm(t("Англи орчуулгыг устгах уу?", "Remove the English translation?"))
+                  )
+                    return
                   change(
                     "statements",
-                    p.statements.filter((x) => x.lang === "mn"),
+                    p.statements.filter((s) => s.lang === "mn"),
                   )
-              : undefined
-          }
-        >
-          <div className="split">
-            <Field label={t("Markdown файл оруулах", "Import Markdown")}>
+                  setLang("mn")
+                }}
+              >
+                <Trash2 />
+              </button>
+            )}
+          </div>
+        </div>
+        <textarea
+          id="statement-body"
+          key={current.lang}
+          aria-describedby="statement-help"
+          rows={14}
+          placeholder={t(
+            "Бодлогын нөхцөлөө бүтнээр нь энд оруулна уу.",
+            "Paste the complete problem statement here.",
+          )}
+          value={documentText}
+          onChange={(e) => updateStatement(e.target.value)}
+        />
+        <div className="split">
+          <small className="muted" id="statement-help">
+            {t(
+              "Энгийн текст эсвэл Markdown, KaTeX. Нэрийг өөрчлөх бол эхний мөрөнд # Нэр гэж бичнэ үү.",
+              "Plain text or Markdown with KaTeX. An optional # Title on the first line sets the problem name.",
+            )}
+          </small>
+          <div className="actions">
+            <label className="btn archive-picker">
+              <Upload /> {t("Файл оруулах", "Import Markdown")}
               <input
+                className="sr-only"
                 type="file"
-                accept=".md,.markdown"
-                disabled={busy}
+                accept=".md,.markdown,.txt"
                 onChange={async (e) => {
                   const file = e.target.files?.[0]
                   e.target.value = ""
                   if (!file) return
                   fail("")
+                  wait(true)
                   try {
-                    const next = await readStatement(file, s.lang)
+                    const text = await readStatement(file)
                     if (
-                      (s.title || s.body || s.input || s.output || s.constraints) &&
-                      !confirm(
-                        t(
-                          "Энэ хэлний өгүүлбэрийг солих уу?",
-                          "Replace all statement fields in this language?",
-                        ),
-                      )
+                      documentText &&
+                      !confirm(t("Одоогийн нөхцөлийг солих уу?", "Replace this statement?"))
                     )
                       return
-                    set((prev) => ({
-                      ...prev,
-                      statements: prev.statements.map((x) => (x.lang === s.lang ? next : x)),
-                    }))
+                    updateStatement(text)
                     info(
                       t(
                         "Файлыг уншлаа. Өөрчлөлтөө хадгална уу.",
@@ -500,86 +562,77 @@ function ProblemAdmin() {
                   } catch {
                     fail(
                       t(
-                        "Загварын дагуу UTF-8 кодчилолтой Markdown файл сонгоно уу (1 MiB хүртэл).",
-                        "Use a UTF-8 Markdown file up to 1 MiB with the headings in the template.",
+                        "UTF-8 кодчилолтой текст эсвэл Markdown файл сонгоно уу (1 MiB хүртэл).",
+                        "Choose a nonempty UTF-8 text or Markdown file up to 1 MiB.",
                       ),
                     )
+                  } finally {
+                    wait(false)
                   }
                 }}
               />
-            </Field>
-            <a className="btn" href={import.meta.env.BASE_URL + "statement." + s.lang + ".md"} download>
+            </label>
+            <a
+              className="btn"
+              href={import.meta.env.BASE_URL + "statement." + current.lang + ".md"}
+              download
+            >
               {t("Загвар татах", "Download template")}
             </a>
           </div>
-          {(["title", "body", "input", "output", "constraints"] as const).map((k, j) => (
-            <div key={k}>
-              <Input
-                area={j > 0}
-                label={
-                  [
-                    t("Нэр", "Title"),
-                    t("Өгүүлбэр", "Statement"),
-                    t("Оролт", "Input"),
-                    t("Гаралт", "Output"),
-                    t("Хязгаарлалт", "Constraints"),
-                  ][j]
-                }
-                value={s[k]}
-                set={(v) =>
-                  change(
-                    "statements",
-                    p.statements.map((x, n) => (n === i ? { ...x, [k]: v } : x)),
-                  )
-                }
-              />
-              {preview && <MD text={s[k]} />}
-            </div>
+        </div>
+        {preview && <MD text={documentText} />}
+      </section>
+      <details className="panel pad">
+        <summary className="cursor-pointer">
+          {t("Нэмэлт жишээ ба бодолт", "Optional samples and editorial")}
+        </summary>
+        <div className="stack mt-4">
+          <Block title={t("Бодолт", "Editorial")}>
+            <textarea
+              rows={5}
+              value={p.editorial}
+              onChange={(e) => change("editorial", e.target.value)}
+            />
+            {preview && <MD text={p.editorial} />}
+          </Block>
+          {p.samples.map((sample, i) => (
+            <Block
+              key={i}
+              title={t("Жишээ", "Sample") + " " + (i + 1)}
+              remove={() =>
+                change(
+                  "samples",
+                  p.samples.filter((_, j) => i !== j),
+                )
+              }
+            >
+              <div className="formgrid">
+                {(["input", "output", "explanation"] as const).map((k, j) => (
+                  <Input
+                    area
+                    key={k}
+                    label={[t("Оролт", "Input"), t("Гаралт", "Output"), t("Тайлбар", "Explanation")][j]}
+                    value={sample[k]}
+                    set={(v) =>
+                      change(
+                        "samples",
+                        p.samples.map((x, n) => (i === n ? { ...x, [k]: v } : x)),
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            </Block>
           ))}
-        </Block>
-      ))}
-      {p.statements.length === 1 && (
-        <button onClick={() => change("statements", [...p.statements, blank("en")])}>+ English</button>
-      )}
-      <Block title={t("Бодолт", "Editorial")}>
-        <textarea rows={5} value={p.editorial} onChange={(e) => change("editorial", e.target.value)} />
-        {preview && <MD text={p.editorial} />}
-      </Block>
-      {p.samples.map((sample, i) => (
-        <Block
-          key={i}
-          title={t("Жишээ", "Sample") + " " + (i + 1)}
-          remove={() =>
-            change(
-              "samples",
-              p.samples.filter((_, j) => i !== j),
-            )
-          }
-        >
-          <div className="formgrid">
-            {(["input", "output", "explanation"] as const).map((k, j) => (
-              <Input
-                area
-                key={k}
-                label={[t("Оролт", "Input"), t("Гаралт", "Output"), t("Тайлбар", "Explanation")][j]}
-                value={sample[k]}
-                set={(v) =>
-                  change(
-                    "samples",
-                    p.samples.map((x, n) => (i === n ? { ...x, [k]: v } : x)),
-                  )
-                }
-              />
-            ))}
-          </div>
-        </Block>
-      ))}
-      <button
-        onClick={() => change("samples", [...p.samples, { input: "", output: "", explanation: "" }])}
-      >
-        <Plus />
-        {t("Жишээ", "Sample")}
-      </button>
+          <button
+            onClick={() => change("samples", [...p.samples, { input: "", output: "", explanation: "" }])}
+          >
+            <Plus />
+            {t("Жишээ", "Sample")}
+          </button>
+        </div>
+      </details>
       {p.groups.map((g, i) => (
         <Block
           key={g.id ?? i}

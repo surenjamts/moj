@@ -567,6 +567,21 @@ select:focus,
 .field textarea {
   min-height: 96px;
 }
+.statement-editor {
+  gap: 14px;
+}
+.statement-editor textarea {
+  width: 100%;
+  min-height: 260px;
+  padding: 16px;
+  line-height: 1.65;
+  resize: vertical;
+  tab-size: 4;
+}
+.statement-editor .markdown {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
 .formgrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));

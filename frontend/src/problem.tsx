@@ -170,7 +170,8 @@ export default function ProblemPage() {
     <div className="stack">
       <div className="split">
         <h1>
-          {p.id} · {s.title} {p.demo && <Demo />}
+          {p.id}
+          {s.title !== p.id && " · " + s.title} {p.demo && <Demo />}
         </h1>
         {params.has("contest") && (
           <Link to={"/contests/" + params.get("contest")}>
@@ -203,12 +204,14 @@ export default function ProblemPage() {
                   [t("Оролт", "Input"), s.input],
                   [t("Гаралт", "Output"), s.output],
                   [t("Хязгаарлалт", "Constraints"), s.constraints],
-                ].map(([label, text]) => (
-                  <div key={label}>
-                    <h3 className="mb-2">{label}</h3>
-                    <MD text={text} />
-                  </div>
-                ))}
+                ]
+                  .filter(([, text]) => text)
+                  .map(([label, text]) => (
+                    <div key={label}>
+                      <h3 className="mb-2">{label}</h3>
+                      <MD text={text} />
+                    </div>
+                  ))}
                 {p.samples.map((x, i) => (
                   <div key={i} className="stack">
                     <h3>
