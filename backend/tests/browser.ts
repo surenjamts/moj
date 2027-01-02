@@ -91,6 +91,9 @@ async function main() {
     await signIn("operator", "Log in")
     await link("Administration")
     await page.getByLabel("CMS ZIP").waitFor({ state: "attached" })
+    const memory = page.getByLabel("Memory (MB)", { exact: true })
+    assert.equal(await memory.inputValue(), "1024")
+    assert.equal(await memory.getAttribute("max"), "1024")
     for (const field of [
       "Rating",
       "Attribution",
@@ -131,6 +134,7 @@ async function main() {
     await page.getByText("Subtasks and tests saved", { exact: true }).waitFor()
     await page.getByText("S1 · 1 test · 50 pts", { exact: true }).waitFor()
     await click("zip_beta")
+    assert.equal(await memory.inputValue(), "1024")
     assert.equal(await page.getByLabel("ID", { exact: true }).inputValue(), "zip_beta")
     assert.equal(await db.problem.count({ where: { id: { startsWith: "zip_" }, published: false } }), 2)
     const plain = "Өгөгдсөн тоог хоёр дахин ихэсгэж хэвлэ."
@@ -156,6 +160,8 @@ async function main() {
     await page.getByText("Statement imported.", { exact: false }).waitFor()
     assert.match(await editor.inputValue(), /^# Хоёр тооны нийлбэр[\s\S]+10\^9/)
     await page.getByLabel("ID", { exact: true }).fill("browser_fixture")
+    assert.equal(await memory.inputValue(), "1024")
+    await memory.fill("768")
     const text = "# Жишээ\n\nPrint $42$. <script>throw Error('unsafe')</script>"
     await editor.fill(text)
     await click("Preview")
@@ -175,6 +181,7 @@ async function main() {
     assert.equal(await editor.inputValue(), text)
     const published = await (await page.request.get(base + "/api/problems/browser_fixture")).json()
     assert.equal(published.statements[0].title, "Жишээ")
+    assert.equal(published.memoryMb, 768)
     assert.equal(published.statements[0].body, text.split("\n\n")[1])
     page.once("dialog", (dialog) => dialog.accept())
     await click("Delete")

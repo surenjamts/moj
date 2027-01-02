@@ -2,6 +2,7 @@ import { useState, ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { Settings, Trash2, Plus, FileArchive, Upload } from "lucide-react"
 import type { Problem, Statement, Group, Contest, User } from "@moj/shared"
+import { memoryMb } from "@moj/shared/problem-limits.json"
 import { api, date, Field, rounds, Status, useApp, useData } from "./core"
 import { MD } from "./markdown"
 type Change = (key: string, value: any) => void
@@ -11,6 +12,8 @@ function Input({
   set,
   area = false,
   type = "text",
+  min,
+  max,
   disabled = false,
 }: {
   label: string
@@ -18,6 +21,8 @@ function Input({
   set: (s: any) => void
   area?: boolean
   type?: string
+  min?: number
+  max?: number
   disabled?: boolean
 }) {
   return (
@@ -27,6 +32,8 @@ function Input({
       ) : (
         <input
           disabled={disabled}
+          min={min}
+          max={max}
           value={value}
           type={type}
           onChange={(e) => set(type === "number" ? Number(e.target.value) : e.target.value)}
@@ -110,7 +117,7 @@ const fresh: Problem = {
   binary: false,
   groups: [],
   timeMs: 1000,
-  memoryMb: 256,
+  memoryMb: memoryMb.default,
   tolerance: 1e-6,
   maxScore: 100,
   ready: false,
@@ -440,6 +447,8 @@ function ProblemAdmin() {
                 ][i]
               }
               type="number"
+              min={key === "memoryMb" ? memoryMb.min : undefined}
+              max={key === "memoryMb" ? memoryMb.max : undefined}
               value={p[key]}
               set={(v) => change(key, v)}
             />

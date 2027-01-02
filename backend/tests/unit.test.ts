@@ -13,6 +13,15 @@ import { env } from "../src/config"
 import { problemSchema, validateGroups } from "../src/validation/problem"
 import { publicProblem } from "../src/publicArchive"
 
+test("problem memory defaults to 1024 MB and accepts integer limits from 8 to 1024", () => {
+  const problem = publicProblem(examples[0])
+  const parse = (memoryMb?: number) => problemSchema.parse({ ...problem, memoryMb }).memoryMb
+  assert.equal(problem.memoryMb, 1024)
+  assert.equal(parse(), 1024)
+  for (const mb of [8, 256, 512, 768, 1024]) assert.equal(parse(mb), mb)
+  for (const mb of [7, 512.5, 1025]) assert.throws(() => parse(mb))
+})
+
 test("single statement supports free text, optional title and empty unpublished drafts", () => {
   const parse = (body: string, title?: string, published = true) =>
     problemSchema.parse({

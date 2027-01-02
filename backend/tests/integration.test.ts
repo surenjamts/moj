@@ -165,6 +165,7 @@ test("isolated PostgreSQL workflow through hosted HTTP adapter", async (t) => {
       const draft = result.body[0].problem
       assert.equal(draft.published, false)
       assert.equal(draft.timeMs, 2000)
+      assert.equal(draft.memoryMb, 1024)
       assert.equal(draft.ready, true)
       assert.deepEqual(
         draft.groups.map((g: any) => [g.name, g.points, g.count, g.rule]),
@@ -182,6 +183,11 @@ test("isolated PostgreSQL workflow through hosted HTTP adapter", async (t) => {
       await upload().attach("files", zip, "rollback.zip").attach("files", zip, "new_zip.zip").expect(409)
       assert.equal(await db.problem.count({ where: { id: "rollback" } }), 0)
       const broken = Buffer.from(zipSync({ "s2_01.in": strToU8("1") }))
+      await api
+        .put("/api/admin/problems/new_zip")
+        .set("Authorization", admin)
+        .send({ ...draft, memoryMb: 768 })
+        .expect(200)
       await upload().field("target", "new_zip").attach("files", broken, "bad.zip").expect(400)
       assert.equal(await db.testCase.count({ where: { group: { problemId: "new_zip" } } }), 3)
       const keep = await upload()
@@ -189,6 +195,7 @@ test("isolated PostgreSQL workflow through hosted HTTP adapter", async (t) => {
         .attach("files", zip, "update.zip")
         .expect(200)
       assert.equal(keep.body[0].problem.groups[0].points, 15)
+      assert.equal(keep.body[0].problem.memoryMb, 768)
       await upload().field("target", "new_zip").attach("files", archive("42"), "update.zip").expect(200)
       assert.equal(await db.testCase.count({ where: { group: { problemId: "new_zip" } } }), 1)
       await api.delete("/api/admin/problems/new_zip").set("Authorization", admin).expect(200)

@@ -166,6 +166,21 @@ test("Docker compiles C++ and scores private uploads in a temporary archive", as
       assert.equal(row.verdict, verdict)
       if (verdict === "CE") assert.match(row.result.compilerMessage, /invalid_cpp/)
     })
+  await t.test("a 1024 MB problem runs C++ above the previous 512 MB cap", async () => {
+    await api
+      .put("/api/admin/problems/ADD")
+      .set("Authorization", admin)
+      .send({ ...saved.body, timeMs: 5000, memoryMb: 1024 })
+      .expect(200)
+    const id = await submit(
+      "int main(){auto p=new volatile char[544<<20];for(int i=0;i<(544<<20);i+=4096)p[i]=1;}",
+      "",
+    )
+    assert.ok(await workOnce())
+    const row = await read(id)
+    assert.equal(row.verdict, "EXECUTED")
+    assert.ok(row.result.memoryKb > 512 * 1024)
+  })
   env.DOCKER_JUDGE_IMAGE = "moj-missing-image-" + randomUUID()
   const { Docker } = await import("../src/services/docker")
   await assert.rejects(new Docker().languages(), /unavailable/)

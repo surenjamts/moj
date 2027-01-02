@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { memoryMb } from "@moj/shared/problem-limits.json"
 import { check } from "../db"
 export const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)
 export const short = z.string().trim().min(1).max(160)
@@ -29,7 +30,7 @@ export const problemSchema = z
     demo: z.boolean().default(false),
     difficulty: z.number().int().min(0).max(5000).optional(),
     timeMs: z.number().int().min(100).max(20000),
-    memoryMb: z.number().int().min(8).max(512),
+    memoryMb: z.number().int().min(memoryMb.min).max(memoryMb.max).default(memoryMb.default),
     maxScore: point,
     binary: z.boolean(),
     checker: z.enum(["TOKENS", "FLOAT", "EXACT"]),

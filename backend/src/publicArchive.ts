@@ -1,4 +1,5 @@
 import { examples, Example } from "./examples"
+import { memoryMb } from "@moj/shared/problem-limits.json"
 const attribution = "MOJ · Жишээ / Original demo"
 export function publicProblem(e: Example) {
   return {
@@ -7,7 +8,7 @@ export function publicProblem(e: Example) {
     demo: true,
     difficulty: e.difficulty,
     timeMs: 1000,
-    memoryMb: 256,
+    memoryMb: memoryMb.default,
     maxScore: 100,
     binary: false,
     checker: "TOKENS",

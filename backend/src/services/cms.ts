@@ -162,7 +162,6 @@ export async function importProblems(
         .join("\n")
       const base = existing ?? {
         timeMs: entry ? Math.round(entry.seconds * 1000) : 1000,
-        memoryMb: 256,
         checker: "TOKENS",
         binary: false,
         tolerance: 1e-6,

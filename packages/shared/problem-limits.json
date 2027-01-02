@@ -1,0 +1,3 @@
+{
+  "memoryMb": { "min": 8, "max": 1024, "default": 1024 }
+}
